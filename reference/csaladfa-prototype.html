@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barta családfa</title>
+<meta name="claude:search" content="Interaktív családfa készítő és szerkesztő. Nagyítható, húzható fán lehet embereket keresni, adatokat szerkeszteni, rokonokat hozzáadni, és a fát SVG vagy JSON fájlba menteni. Family tree maker.">
+<style>
+:root{--bg:#f4f3ef;--panel:#fff;--ink:#1f2421;--mut:#6b716d;--line:#a7ada8;--bd:#d6d8d3;--m:#e3edf7;--mb:#7c9cc0;--f:#fbe6e3;--fb:#d98f86;--u:#ececea;--ub:#a8a8a4;--acc:#2f6b4f}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161917;--panel:#20241f;--ink:#e8ebe6;--mut:#9aa19b;--line:#5b625c;--bd:#353b35;--m:#1e2d3e;--mb:#5d7fa6;--f:#3b2523;--fb:#b06e66;--u:#2a2d2a;--ub:#666;--acc:#7cc29f}}
+:root[data-theme=dark]{--bg:#161917;--panel:#20241f;--ink:#e8ebe6;--mut:#9aa19b;--line:#5b625c;--bd:#353b35;--m:#1e2d3e;--mb:#5d7fa6;--f:#3b2523;--fb:#b06e66;--u:#2a2d2a;--ub:#666;--acc:#7cc29f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd);background:var(--panel)}
+h1{font:600 18px Georgia,serif;margin:0 8px 0 0}#q{width:200px}#status{margin-left:auto;color:var(--mut);font-size:12px}
+</style>
+<header>
+<h1>Barta családfa</h1>
+<input id="q" type="search" list="names" placeholder="Keresés név szerint" aria-label="Keresés"><datalist id="names"></datalist>
+<button id="fit">Teljes fa</button><button id="zin" aria-label="Nagyítás">+</button><button id="zout" aria-label="Kicsinyítés">−</button>
+<button id="add" disabled>Új személy</button><button id="undo" disabled>Visszavonás</button>
+<button id="svgx" hidden>SVG mentése</button><button id="jsonx" hidden>JSON mentése</button>
+<span id="status">Betöltés…</span>
+</header>
+<style>
+main{flex:1;position:relative;min-height:0}
+#stage{width:100%;height:100%;touch-action:none;cursor:grab;display:block;user-select:none}
+.card rect{stroke-width:1.5}.m rect{fill:var(--m);stroke:var(--mb)}.f rect{fill:var(--f);stroke:var(--fb)}.u rect{fill:var(--u);stroke:var(--ub)}
+.card{cursor:pointer}.card.sel rect{stroke:var(--acc);stroke-width:4}
+text{fill:var(--ink);font:12px system-ui,sans-serif;text-anchor:middle}.nm{font-weight:600;font-size:13px}.sub{fill:var(--mut);font-size:11px}
+.ln{fill:none;stroke:var(--line);stroke-width:1.5;vector-effect:non-scaling-stroke}.dim{opacity:.22}.ln.hot{stroke:var(--acc);stroke-width:3}
+#hint{position:absolute;left:12px;bottom:10px;color:var(--mut);font-size:12px;pointer-events:none}
+aside{position:absolute;top:10px;right:10px;bottom:10px;width:300px;overflow:auto;background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:14px;box-shadow:0 6px 24px #0002}
+aside label{display:block;font-size:12px;color:var(--mut);margin:8px 0 0}aside input,aside select,aside textarea{width:100%;margin-top:2px;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}aside h3{font-size:12px;color:var(--mut);margin:14px 0 4px;text-transform:uppercase}
+.rel{padding:3px 8px}aside a{color:var(--acc);word-break:break-all;display:block;font-size:12px}
+@media (max-width:640px){aside{left:8px;right:8px;width:auto;top:45%}#hint{display:none}#q{width:140px}}
+</style>
+<main>
+<svg id="stage" role="application" aria-label="Családfa"><g id="world"><g id="lines"></g><g id="cards"></g></g></svg>
+<div id="hint">Húzd a hátteret a mozgáshoz, görgess a nagyításhoz. A kijelölt kártya húzással áthelyezhető.</div>
+<aside id="panel" hidden></aside>
+</main>
+<script>
+const W=176,H=128,NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
+let base,data={people:{},unions:{}},ov={people:{},unions:{}},db=null,ready=false,sel=null,history=[],view={x:0,y:0,k:.6},pending=0;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const el=(t,a={},text)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;return e};
+const h=(t,a={},...c)=>{const e=document.createElement(t);Object.assign(e,a);e.append(...c);return e};
+
+function merge(){for(const kind of['people','unions']){const out=clone(base[kind]);for(const id in ov[kind]){const d=ov[kind][id];if(d.deleted)delete out[id];else out[id]=clone(d)}data[kind]=out}}
+const parentUnion=id=>Object.entries(data.unions).find(([,u])=>u.children.includes(id));
+const unionsOf=id=>Object.entries(data.unions).filter(([,u])=>u.partners.includes(id));
+const life=p=>p.birth&&p.death?p.birth+' – '+p.death:p.birth?'* '+p.birth:p.death?'† '+p.death:'';
+function wrap(s,n,max){const out=[''];for(const w of String(s||'').split(/\s+/).filter(Boolean)){const l=out[out.length-1];if(l&&(l+' '+w).length>n)out.push(w);else out[out.length-1]=l?l+' '+w:w}if(out.length>max){out.length=max;out[max-1]+='…'}return out.filter(Boolean)}
+function line(){ /* kin: közvetlen ősök, leszármazottak és párok */
+  if(!sel)return null;const set=new Set([sel]),uni=new Set();
+  const up=id=>{const u=parentUnion(id);if(u){uni.add(u[0]+':'+id);u[1].partners.forEach(p=>{set.add(p);up(p)})}};
+  const down=id=>unionsOf(id).forEach(([k,u])=>{u.partners.forEach(p=>set.add(p));u.children.forEach(c=>{uni.add(k+':'+c);set.add(c);down(c)})});
+  up(sel);down(sel);return{set,uni}}
+
+function drawInto(lines,cards,hl){
+  lines.textContent='';cards.textContent='';
+  for(const[uid,u]of Object.entries(data.unions)){
+    const ps=u.partners.map(i=>data.people[i]).filter(Boolean).sort((a,b)=>a.x-b.x);if(!ps.length)continue;
+    let ux,uy;const dim=hl&&!u.partners.every(i=>hl.set.has(i))?' dim':'';
+    if(ps.length>1){const[a,b]=ps,x1=a.x+W,y1=a.y+H/2,x2=b.x,y2=b.y+H/2;ux=(x1+x2)/2;uy=(y1+y2)/2;
+      lines.append(el('path',{class:'ln'+dim,d:`M${x1} ${y1}L${x2} ${y2}`}));
+      if(u.date)lines.append(el('text',{class:'sub'+dim,x:ux,y:uy-6},u.date.length>24?u.date.slice(0,23)+'…':u.date))}
+    else{ux=ps[0].x+W/2;uy=ps[0].y+H}
+    for(const c of u.children){const p=data.people[c];if(!p)continue;const cx=p.x+W/2,cy=p.y,my=cy-Math.min(110,Math.max(30,(cy-uy)/2));
+      const hot=hl&&hl.uni.has(uid+':'+c);
+      lines.append(el('path',{class:'ln'+(hl?hot?' hot':' dim':''),d:`M${ux} ${uy}C${ux} ${my} ${cx} ${my-60} ${cx} ${cy}`}))}
+  }
+  for(const[id,p]of Object.entries(data.people)){
+    const g=el('g',{class:`card ${p.sex||'u'}${id===sel&&hl?' sel':''}${hl&&!hl.set.has(id)?' dim':''}`,transform:`translate(${p.x} ${p.y})`,'data-id':id});
+    g.append(el('rect',{width:W,height:H,rx:10}));
+    const rows=[...wrap(p.name||'Névtelen',22,2).map(t=>['nm',t]),...(life(p)?[['',life(p)]]:[]),...wrap(p.job,28,3).map(t=>['sub',t])];
+    let y=(H-rows.length*17)/2+13;for(const[c,t]of rows){g.append(el('text',{class:c,x:W/2,y},t));y+=17}
+    g.append(el('title',{},[p.name,life(p),p.job,p.note].filter(Boolean).join('\n')));cards.append(g)}
+}
+function render(){drawInto($('lines'),$('cards'),line());$('names').replaceChildren(...Object.values(data.people).map(p=>h('option',{value:label(p)})))}
+const label=p=>p.name+(p.birth?' ('+p.birth+')':'');
+function apply(){$('world').setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.k})`)}
+function center(id,k){const p=data.people[id],r=$('stage').getBoundingClientRect();if(!p)return;view.k=k||Math.max(view.k,.7);
+  const side=sel&&r.width>640?310:0,hh=sel&&r.width<=640?r.height*.45:r.height;view.x=(r.width-side)/2-(p.x+W/2)*view.k;view.y=hh/2-(p.y+H/2)*view.k;apply()}
+function bounds(){const a=Object.values(data.people);return{x:Math.min(...a.map(p=>p.x))-40,y:Math.min(...a.map(p=>p.y))-40,x2:Math.max(...a.map(p=>p.x+W))+40,y2:Math.max(...a.map(p=>p.y+H))+40}}
+function fit(){const b=bounds(),r=$('stage').getBoundingClientRect();view.k=Math.min(r.width/(b.x2-b.x),r.height/(b.y2-b.y));view.x=(r.width-(b.x+b.x2)*view.k)/2;view.y=(r.height-(b.y+b.y2)*view.k)/2;apply()}
+function zoom(f,cx,cy){const r=$('stage').getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const k=Math.min(2.5,Math.max(.05,view.k*f));
+  view.x=cx-(cx-view.x)*k/view.k;view.y=cy-(cy-view.y)*k/view.k;view.k=k;apply()}
+
+/* mentés: csak a módosított rekordok kerülnek az adatbázisba */
+const chains={};
+function status(t){$('status').textContent=t}
+function persist(kind,id){const doc=data[kind][id]?clone(data[kind][id]):{deleted:true};ov[kind][id]=doc;
+  if(!db){status('Nincs mentés ebben a nézetben');return}
+  const key=kind+'/'+id;pending++;status('Mentés…');
+  chains[key]=(chains[key]||Promise.resolve()).then(()=>db.collection(kind).doc(id).set(doc)).then(()=>{if(!--pending)status('Elmentve')},()=>{pending--;status('A mentés nem sikerült')})}
+function commit(fn){if(!ready)return;const before=clone(data);fn();const ch=[];
+  for(const kind of['people','unions'])for(const id of new Set([...Object.keys(before[kind]),...Object.keys(data[kind])]))
+    if(JSON.stringify(before[kind][id])!==JSON.stringify(data[kind][id]))ch.push([kind,id,before[kind][id]]);
+  if(!ch.length)return;history.push(ch);$('undo').disabled=false;ch.forEach(([k,i])=>persist(k,i));render()}
+function undo(){const ch=history.pop();if(!ch)return;for(const[k,i,prev]of ch){if(prev)data[k][i]=prev;else delete data[k][i];persist(k,i)}
+  $('undo').disabled=!history.length;if(!data.people[sel])sel=null;render();panel()}
+
+const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function free(x,y){const hit=x=>Object.values(data.people).some(p=>Math.abs(p.x-x)<W+16&&Math.abs(p.y-y)<H+16);
+  for(let i=0;i<200;i++){if(!hit(x+i*208))return{x:x+i*208,y};if(!hit(x-i*208))return{x:x-i*208,y}}return{x,y}}
+function newPerson(x,y,sex='u'){const id=nid('p');data.people[id]={name:'Új személy',birth:'',death:'',job:'',note:'',sex,...free(Math.round(x),Math.round(y))};return id}
+function addRel(type){const me=data.people[sel];let id;commit(()=>{
+  if(type==='partner'){id=newPerson(me.x+224,me.y,me.sex==='m'?'f':me.sex==='f'?'m':'u');
+    const solo=unionsOf(sel).find(([,u])=>u.partners.length===1);if(solo)solo[1].partners.push(id);else data.unions[nid('u')]={partners:[sel,id],date:'',children:[]}}
+  if(type==='child'){let u=unionsOf(sel).at(-1)?.[1];if(!u)u=data.unions[nid('u')]={partners:[sel],date:'',children:[]};id=newPerson(me.x,me.y+480);u.children.push(id)}
+  if(type==='father'||type==='mother'){let u=parentUnion(sel)?.[1];id=newPerson(me.x+(type==='mother'?112:-112),me.y-480,type==='mother'?'f':'m');
+    if(u)u.partners.push(id);else data.unions[nid('u')]={partners:[id],date:'',children:[sel]}}
+  if(type==='sibling'){id=newPerson(me.x+208,me.y);parentUnion(sel)[1].children.push(id)}
+});if(id){select(id,true);$('panel').querySelector('input')?.select()}}
+function remove(){const id=sel;commit(()=>{delete data.people[id];for(const[k,u]of Object.entries(data.unions)){
+  u.partners=u.partners.filter(x=>x!==id);u.children=u.children.filter(x=>x!==id);if(!u.partners.length||(u.partners.length<2&&!u.children.length))delete data.unions[k]}});select(null)}
+
+function select(id,go){sel=id;render();panel();if(id&&go)center(id)}
+function panel(){const box=$('panel'),p=data.people[sel];box.hidden=!p;if(!p)return;box.replaceChildren();
+  const field=(text,key,obj=p,node)=>{node=node||h('input');node.value=obj[key]||'';node.disabled=!ready;
+    node.onchange=()=>commit(()=>{obj===p?data.people[sel][key]=node.value.trim():data.unions[obj.id][key]=node.value.trim()});return h('label',{},text,node)};
+  const close=h('button',{textContent:'Bezárás',onclick:()=>select(null)});
+  const sex=h('select');[['m','Férfi'],['f','Nő'],['u','Nem ismert']].forEach(([v,t])=>sex.append(h('option',{value:v,textContent:t})));
+  box.append(close,field('Név','name'),field('Született','birth'),field('Meghalt','death'),field('Foglalkozás','job'),field('Nem','sex',p,sex),field('Megjegyzés','note',p,h('textarea',{rows:3})));
+  (p.note.match(/https:\/\/\S+/g)||[]).forEach(u=>box.append(h('a',{href:u,target:'_blank',rel:'noopener',textContent:u})));
+  const par=parentUnion(sel),mine=unionsOf(sel);
+  const rels=(title,ids)=>{ids=ids.filter(i=>data.people[i]);if(ids.length)box.append(h('h3',{textContent:title}),h('div',{className:'row'},...ids.map(i=>h('button',{className:'rel',textContent:label(data.people[i]),onclick:()=>select(i,true)}))))};
+  rels('Szülők',par?par[1].partners:[]);rels('Testvérek',par?par[1].children.filter(i=>i!==sel):[]);
+  rels('Pár',mine.flatMap(([,u])=>u.partners.filter(i=>i!==sel)));rels('Gyerekek',mine.flatMap(([,u])=>u.children));
+  for(const[id,u]of mine){const o=u.partners.find(i=>i!==sel);if(data.people[o])box.append(field('Házasság: '+data.people[o].name,'date',{...u,id}))}
+  const btn=(t,type,off)=>h('button',{textContent:t,disabled:!ready||off,onclick:()=>addRel(type)});
+  const full=par&&par[1].partners.length>1;
+  box.append(h('h3',{textContent:'Rokon hozzáadása'}),h('div',{className:'row'},btn('Apa','father',full),btn('Anya','mother',full),btn('Testvér','sibling',!par),btn('Pár','partner'),btn('Gyerek','child')),
+    h('div',{className:'row'},h('button',{textContent:'Személy törlése',disabled:!ready,onclick:remove})))}
+
+/* egér és érintés */
+const pts=new Map();let drag=null;const st=$('stage');
+st.onpointerdown=e=>{st.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===1){const id=e.target.closest('.card')?.dataset.id;drag={id,x:e.clientX,y:e.clientY,moved:false,move:ready&&id&&id===sel,orig:id&&{...data.people[id]}}}else if(drag)drag.moved=true};
+st.onpointermove=e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId);
+  if(pts.size===2){const o=[...pts].find(([i])=>i!==e.pointerId)[1],r=st.getBoundingClientRect();pts.set(e.pointerId,[e.clientX,e.clientY]);
+    const d0=Math.hypot(old[0]-o[0],old[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]);if(d0)zoom(d1/d0,(e.clientX+o[0])/2-r.left,(e.clientY+o[1])/2-r.top);return}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);if(!drag)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+  if(drag.move){drag.moved=true;const p=data.people[drag.id];p.x=Math.round(drag.orig.x+dx/view.k);p.y=Math.round(drag.orig.y+dy/view.k);render()}
+  else{drag.moved=true;view.x+=e.clientX-old[0];view.y+=e.clientY-old[1];apply()}};
+st.onpointerup=st.onpointercancel=e=>{pts.delete(e.pointerId);if(pts.size||!drag)return;const d=drag;drag=null;
+  if(!d.moved){if(e.type==='pointerup')select(d.id||null)}
+  else if(d.move){const p=data.people[d.id],{x,y}=p;data.people[d.id]={...p,x:d.orig.x,y:d.orig.y};commit(()=>{data.people[d.id]={...data.people[d.id],x,y}})}};
+st.addEventListener('wheel',e=>{e.preventDefault();const r=st.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$('fit').onclick=()=>{select(null);fit()};$('zin').onclick=()=>zoom(1.3);$('zout').onclick=()=>zoom(1/1.3);$('undo').onclick=undo;
+$('q').onchange=e=>{const f=e.target.value.toLowerCase();if(!f)return;const hit=Object.entries(data.people).find(([,p])=>label(p).toLowerCase()===f)||Object.entries(data.people).find(([,p])=>p.name.toLowerCase().includes(f));
+  if(hit){select(hit[0],true);e.target.value=''}else status('Nincs ilyen név')};
+$('add').onclick=()=>{const r=st.getBoundingClientRect();let id;commit(()=>{id=newPerson((r.width/2-view.x)/view.k-W/2,(r.height/2-view.y)/view.k-H/2)});if(id)select(id,true)};
+addEventListener('keydown',e=>{if(e.key==='Escape')select(null);if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();undo()}});
+
+function svgString(){const b=bounds(),w=b.x2-b.x,hh=b.y2-b.y,s=el('svg',{xmlns:NS,viewBox:`${b.x} ${b.y} ${w} ${hh}`,width:w,height:hh});
+  s.append(el('style',{},'rect{stroke-width:1.5}.m rect{fill:#e3edf7;stroke:#7c9cc0}.f rect{fill:#fbe6e3;stroke:#d98f86}.u rect{fill:#ececea;stroke:#a8a8a4}text{fill:#1f2421;font:12px sans-serif;text-anchor:middle}.nm{font-weight:600;font-size:13px}.sub{fill:#5b615d;font-size:11px}.ln{fill:none;stroke:#8d948e;stroke-width:1.5}'),el('rect',{x:b.x,y:b.y,width:w,height:hh,fill:'#ffffff'}));
+  const l=el('g'),c=el('g');drawInto(l,c,null);s.append(l,c);return new XMLSerializer().serializeToString(s)}
+
+async function start(){
+  try{base=await(await fetch('data.json')).json()}catch{status('Az adatok nem tölthetők be');return}
+  merge();render();center(base.focus,.6);
+  window.claude&&claude.use("downloads").then(d=>{if(!d)return;const save=(filename,text)=>d.save({filename,data:text}).catch(()=>status('A letöltés elmaradt'));
+    $('svgx').hidden=$('jsonx').hidden=false;$('svgx').onclick=()=>save('barta-csaladfa.svg',svgString());$('jsonx').onclick=()=>save('barta-csaladfa.json',JSON.stringify(data,null,1))});
+  const timer=setTimeout(()=>status('A mentett módosítások nem érhetők el, csak olvasható'),10000);
+  db=window.claude?await claude.use('db'):null;
+  if(!db){clearTimeout(timer);status('Előnézet: a módosítások nem mentődnek');ready=true;$('add').disabled=false;panel();return}
+  const got=new Set();
+  for(const kind of['people','unions'])db.collection(kind).onSnapshot(s=>{
+    if(pending)return;const next={};s.docs.forEach(d=>next[d.id]=clone(d.data()));ov[kind]=next;merge();
+    got.add(kind);if(got.size===2){clearTimeout(timer);if(!ready){ready=true;$('add').disabled=false;status('Mentés bekapcsolva')}}
+    if(!drag){render();if(!$('panel').contains(document.activeElement))panel()}
+  },()=>status('Az adatbázis nem érhető el'));
+}
+start();
+</script>
+</body>
+</html>
