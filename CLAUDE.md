@@ -8,7 +8,7 @@ Private family tree app. See README.md, docs/DECISIONS.md, docs/DATA.md.
 
 ## Commands
 
-`pnpm dev` / `pnpm dev:api` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm db:generate|migrate|seed`
+`pnpm dev` / `pnpm dev:api` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` · `pnpm db:generate|migrate|seed`
 
 ## Rules
 

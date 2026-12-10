@@ -60,7 +60,7 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await expect(p2.getByLabel('Leírás')).toHaveValue('Ballagás')
   const img = p2.getByRole('img', { name: 'Ballagás' })
   await expect(img).toBeVisible()
-  expect(await img.evaluate((i) => (i as { naturalWidth: number }).naturalWidth)).toBe(2)
+  expect(await img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(2)
   await expect(
     page.locator('.react-flow__node-person', { hasText: 'Próba Gyerek' }).locator('img'),
   ).toBeVisible()

@@ -12,7 +12,7 @@ export function SearchBox({ people, onPick }: { people: Person[]; onPick: (id: s
     setQ('')
   }
   return (
-    <div className="relative w-52 sm:w-64">
+    <div className="relative w-full sm:w-64">
       <Input
         type="search"
         role="combobox"

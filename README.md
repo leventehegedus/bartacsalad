@@ -15,14 +15,14 @@ pnpm dev:api                       # API on :3000
 pnpm dev                           # web on :5173, proxies /api
 ```
 
-Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e` (Playwright uses an in-memory database and Blob store; run `pnpm exec playwright install chromium` once). Performance check: `E2E_BIG=1 pnpm test:e2e e2e/perf.spec.ts`.
 
 ## Deploy (manual steps, in order)
 
 1. Create a Vercel project from this repo (framework: Vite). Production = `main`, previews = PRs.
 2. Add **Neon** from the Vercel Marketplace; choose a European region and the same region for Functions. Give Preview a separate Neon branch.
-3. Add a **private Blob store** (separate one for Preview). Needed from release 3.
-4. Set env vars (Production and Preview): `DATABASE_URL`, `AUTH_USER`, `AUTH_PASSWORD`, `SESSION_SECRET` (`openssl rand -base64 48`).
+3. Add two **private Blob stores** in `fra1`: one connected to Production, one to Preview and Development (`vercel blob create-store <name> --access private --region fra1 -e ...`).
+4. Set env vars (Production and Preview): `DATABASE_URL`, `AUTH_USER`, `AUTH_PASSWORD`, `SESSION_SECRET` (`openssl rand -base64 48`). `BLOB_READ_WRITE_TOKEN` is added by the store connection.
 5. Run migrations against each database: `DATABASE_URL=... pnpm db:migrate`.
 6. Seed production once: `DATABASE_URL=... pnpm db:seed` (use `--force` only to overwrite).
 
@@ -30,4 +30,5 @@ Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
 
 - **Weak shared password** (`barta` / `barta`) is an explicit choice for the first version. Change `AUTH_PASSWORD` in Vercel at any time, no code change needed.
 - One shared account, no per-user audit trail.
+- Preview and Development currently share the Production Neon database; create a Neon branch for Preview before relying on preview deployments.
 - Concurrent edits are guarded by per-record versions (409 on stale writes), not merged.

@@ -1,3 +1,4 @@
+import { LogOut, Undo2 } from 'lucide-react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
@@ -33,20 +34,39 @@ function TreeView() {
 
   return (
     <div className="paper-sky flex h-svh flex-col p-2 sm:p-3">
-      <header className="bg-card flex flex-wrap items-center gap-2 rounded-3xl border px-4 py-2 shadow-md sm:rounded-full">
-        <h1 className="mr-2 text-2xl">
+      <header className="bg-card flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-3xl border px-3 py-1.5 shadow-md sm:rounded-full sm:px-4 sm:py-2">
+        <h1 className="mr-1 text-xl sm:mr-2 sm:text-2xl">
           {hu.appNameLead} <span className="accent-word">{hu.appNameAccent}</span>
         </h1>
-        {tree.data && <SearchBox people={tree.data.people} onPick={pick} />}
+        {tree.data && (
+          <div className="order-last w-full sm:order-none sm:w-auto">
+            <SearchBox people={tree.data.people} onPick={pick} />
+          </div>
+        )}
         <span className="ml-auto flex items-center gap-2">
           <SaveStatus />
-          <Button variant="outline" size="sm" disabled={!canUndo} onClick={undo}>
-            {hu.edit.undo}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canUndo}
+            onClick={undo}
+            aria-label={hu.edit.undo}
+            title={hu.edit.undo}
+          >
+            <Undo2 aria-hidden />
+            <span className="hidden sm:inline">{hu.edit.undo}</span>
           </Button>
           {tree.data && <ExportMenu tree={tree.data} />}
         </span>
-        <Button variant="outline" size="sm" onClick={() => logout.mutate()}>
-          {hu.logout}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => logout.mutate()}
+          aria-label={hu.logout}
+          title={hu.logout}
+        >
+          <LogOut aria-hidden />
+          <span className="hidden sm:inline">{hu.logout}</span>
         </Button>
       </header>
       <main className="relative mt-2 min-h-0 flex-1 overflow-hidden rounded-3xl border shadow-md">

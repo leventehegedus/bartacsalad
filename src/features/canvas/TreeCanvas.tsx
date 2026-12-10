@@ -54,7 +54,19 @@ export function TreeCanvas({ tree, selectedId, onSelect, focusTick, onNewPerson 
   }, [onSelect])
 
   return (
-    <div className="relative size-full" aria-label={hu.tree.canvas}>
+    <div
+      className="relative size-full"
+      role="region"
+      aria-label={hu.tree.canvas}
+      onKeyDown={(e) => {
+        // Cards are focusable (Tab); Enter or Space opens the person, like a click.
+        const id = (e.target as HTMLElement).closest('.react-flow__node-person')?.getAttribute('data-id')
+        if (id && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onSelect(id)
+        }
+      }}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}

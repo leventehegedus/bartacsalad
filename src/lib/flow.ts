@@ -1,5 +1,6 @@
 import type { Person, Union } from '../../shared/schemas.js'
 import { kinSet, type UnionLinks } from './graph.js'
+import { personLabel } from './people.js'
 import { NODE_H, NODE_W } from './placement.js'
 
 export type PersonNodeData = { person: Person; dim: boolean; selected: boolean }
@@ -11,6 +12,9 @@ export type FlowNode =
       position: { x: number; y: number }
       data: PersonNodeData
       selected: boolean
+      draggable: boolean
+      ariaLabel: string
+      ariaRole: 'button'
     }
   | {
       id: string
@@ -19,6 +23,7 @@ export type FlowNode =
       data: UnionNodeData
       selectable: false
       draggable: false
+      focusable: false
     }
 export type FlowEdge = {
   id: string
@@ -45,6 +50,8 @@ export function buildFlow(people: Person[], unions: Union[], selectedId: string 
     position: { x: p.x, y: p.y },
     selected: p.id === selectedId,
     draggable: p.id === selectedId,
+    ariaLabel: personLabel(p),
+    ariaRole: 'button',
     data: { person: p, dim: !!kin && !kin.has(p.id), selected: p.id === selectedId },
   }))
   const edges: FlowEdge[] = []
@@ -74,6 +81,7 @@ export function buildFlow(people: Person[], unions: Union[], selectedId: string 
       data: { date: b ? u.dateText : '', dim: !allIn },
       selectable: false,
       draggable: false,
+      focusable: false,
     })
     if (b) {
       edges.push(

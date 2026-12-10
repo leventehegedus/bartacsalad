@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import type { Tree } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
@@ -17,8 +18,16 @@ export function ExportMenu({ tree }: { tree: Tree }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative">
-      <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {hu.edit.export}
+      <Button
+        variant="outline"
+        size="sm"
+        aria-expanded={open}
+        aria-label={hu.edit.export}
+        title={hu.edit.export}
+        onClick={() => setOpen(!open)}
+      >
+        <Download aria-hidden />
+        <span className="hidden sm:inline">{hu.edit.export}</span>
       </Button>
       {open && (
         <div className="bg-popover absolute right-0 z-30 mt-1 flex w-40 flex-col rounded-md border p-1 shadow-md">
