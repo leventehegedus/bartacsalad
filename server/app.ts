@@ -1,0 +1,142 @@
+import { Hono, type Context } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { z } from 'zod'
+import {
+  fieldsInput,
+  loginInput,
+  personCreateInput,
+  personPatchInput,
+  personRefInput,
+  unionCreateInput,
+  unionPatchInput,
+} from '../shared/schemas'
+import { vercelBlob, type BlobStore } from './blob'
+import type { Db } from './db/client'
+import type { Config } from './env'
+import { AppError } from './errors'
+import * as repo from './repo'
+import { SESSION_COOKIE, SESSION_MAX_AGE, safeEqual, signSession, verifySession } from './session'
+
+export type AppDeps = { db: Db; config: Config; blob?: BlobStore }
+
+const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
+  const json: unknown = await c.req.json().catch(() => undefined)
+  const r = schema.safeParse(json)
+  if (!r.success)
+    throw new AppError(
+      400,
+      'invalid',
+      r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+    )
+  return r.data
+}
+
+const clientIp = (c: Context) =>
+  c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'unknown'
+
+export function createApp({ db, config, blob = vercelBlob }: AppDeps) {
+  const app = new Hono().basePath('/api')
+
+  app.onError((err, c) => {
+    if (err instanceof AppError) return c.json({ error: err.code, message: err.message }, err.status)
+    console.error(err)
+    return c.json({ error: 'internal' }, 500)
+  })
+
+  // Reject cross-origin state changes. Requests without Origin (non-browser clients) rely on SameSite=Lax.
+  app.use('*', async (c, next) => {
+    const origin = c.req.header('origin')
+    if (origin && STATE_CHANGING.has(c.req.method)) {
+      const host = c.req.header('x-forwarded-host') ?? c.req.header('host')
+      let originHost: string | null = null
+      try {
+        originHost = new URL(origin).host
+      } catch {
+        /* malformed origin is rejected below */
+      }
+      if (originHost !== host) throw new AppError(403, 'forbidden', 'origin mismatch')
+    }
+    await next()
+  })
+
+  app.post('/auth/login', async (c) => {
+    const ip = clientIp(c)
+    if (await repo.tooManyFailures(db, ip)) throw new AppError(429, 'rate_limited')
+    const input = await body(c, loginInput)
+    const okUser = safeEqual(input.user, config.AUTH_USER)
+    const okPass = safeEqual(input.password, config.AUTH_PASSWORD)
+    if (!(okUser && okPass)) {
+      await repo.recordFailure(db, ip)
+      throw new AppError(401, 'unauthorized', 'bad credentials')
+    }
+    setCookie(c, SESSION_COOKIE, signSession(config.SESSION_SECRET, config.AUTH_USER), {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: SESSION_MAX_AGE,
+    })
+    return c.json({ user: config.AUTH_USER })
+  })
+
+  // Everything below needs a valid session.
+  app.use('*', async (c, next) => {
+    const user = verifySession(config.SESSION_SECRET, getCookie(c, SESSION_COOKIE))
+    if (!user) throw new AppError(401, 'unauthorized')
+    c.set('user' as never, user as never)
+    await next()
+  })
+
+  app.post('/auth/logout', (c) => {
+    deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true })
+    return c.json({ ok: true })
+  })
+  app.get('/auth/me', (c) => c.json({ user: c.get('user' as never) as string }))
+
+  app.get('/tree', async (c) => c.json(await repo.getTree(db)))
+
+  app.post('/people', async (c) => c.json(await repo.createPerson(db, await body(c, personCreateInput)), 201))
+  app.patch('/people/:id', async (c) =>
+    c.json(await repo.updatePerson(db, c.req.param('id'), await body(c, personPatchInput))),
+  )
+  app.put('/people/:id/fields', async (c) =>
+    c.json(await repo.setFields(db, c.req.param('id'), await body(c, fieldsInput))),
+  )
+  app.delete('/people/:id', async (c) => {
+    const paths = await repo.deletePerson(db, c.req.param('id'))
+    await blob.del(paths).catch((e) => console.error('blob cleanup failed', e))
+    return c.json({ ok: true })
+  })
+
+  app.post('/unions', async (c) =>
+    c.json({ id: await repo.createUnion(db, await body(c, unionCreateInput)) }, 201),
+  )
+  app.patch('/unions/:id', async (c) =>
+    c.json(await repo.updateUnion(db, c.req.param('id'), await body(c, unionPatchInput))),
+  )
+  app.delete('/unions/:id', async (c) => {
+    await repo.deleteUnion(db, c.req.param('id'))
+    return c.json({ ok: true })
+  })
+  app.post('/unions/:id/partners', async (c) => {
+    await repo.addPartner(db, c.req.param('id'), (await body(c, personRefInput)).personId)
+    return c.json({ ok: true }, 201)
+  })
+  app.delete('/unions/:id/partners/:personId', async (c) => {
+    await repo.removePartner(db, c.req.param('id'), c.req.param('personId'))
+    return c.json({ ok: true })
+  })
+  app.post('/unions/:id/children', async (c) => {
+    await repo.addChild(db, c.req.param('id'), (await body(c, personRefInput)).personId)
+    return c.json({ ok: true }, 201)
+  })
+  app.delete('/unions/:id/children/:personId', async (c) => {
+    await repo.removeChild(db, c.req.param('id'), c.req.param('personId'))
+    return c.json({ ok: true })
+  })
+
+  return app
+}
+export type App = ReturnType<typeof createApp>

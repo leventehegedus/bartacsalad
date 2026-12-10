@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest'
+import type { Person, Tree } from '../shared/schemas'
+import { importFamily } from './repo'
+import { parseFamilyFile } from '../src/lib/import'
+import { config, testApp } from './test-utils'
+import { SESSION_MAX_AGE, signSession, verifySession } from './session'
+
+const json = async <T>(r: Response) => (await r.json()) as T
+
+describe('session', () => {
+  const s = config.SESSION_SECRET
+  it('signs and verifies', () => {
+    expect(verifySession(s, signSession(s, 'barta'))).toBe('barta')
+  })
+  it('rejects tampering, wrong secret and expiry', () => {
+    const t = signSession(s, 'barta')
+    expect(verifySession(s, t.replace('barta', 'admin'))).toBeNull()
+    expect(verifySession('y'.repeat(40), t)).toBeNull()
+    expect(verifySession(s, t, Date.now() + (SESSION_MAX_AGE + 5) * 1000)).toBeNull()
+    expect(verifySession(s, undefined)).toBeNull()
+    expect(verifySession(s, 'garbage')).toBeNull()
+  })
+})
+
+describe('auth', () => {
+  it('every route except login returns 401 without a session', async () => {
+    const { app } = await testApp()
+    const routes = app.routes.filter((r) => r.method !== 'ALL' && r.path !== '/api/auth/login')
+    expect(routes.length).toBeGreaterThan(10)
+    for (const r of routes) {
+      const res = await app.request(r.path.replace(/:\w+/g, 'x'), { method: r.method })
+      expect(res.status, `${r.method} ${r.path}`).toBe(401)
+    }
+  })
+  it('logs in, sets a hardened cookie, and rate-limits failures', async () => {
+    const { app } = await testApp()
+    const login = (password: string) =>
+      app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '1.2.3.4' },
+        body: JSON.stringify({ user: config.AUTH_USER, password }),
+      })
+    for (let i = 0; i < 5; i++) expect((await login('wrong')).status).toBe(401)
+    expect((await login(config.AUTH_PASSWORD)).status).toBe(429)
+    const ok = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '9.9.9.9' },
+      body: JSON.stringify({ user: config.AUTH_USER, password: config.AUTH_PASSWORD }),
+    })
+    expect(ok.status).toBe(200)
+    const cookie = ok.headers.get('set-cookie')!
+    expect(cookie).toMatch(/HttpOnly/i)
+    expect(cookie).toMatch(/Secure/i)
+    expect(cookie).toMatch(/SameSite=Lax/i)
+    expect(cookie).toContain(`Max-Age=${SESSION_MAX_AGE}`)
+  })
+  it('rejects a mismatching Origin on state changes', async () => {
+    const { call } = await testApp()
+    const bad = await call('POST', '/people', {}, { origin: 'https://evil.example', host: 'app.example' })
+    expect(bad.status).toBe(403)
+    const good = await call('POST', '/people', {}, { origin: 'https://app.example', host: 'app.example' })
+    expect(good.status).toBe(201)
+  })
+})
+
+describe('people and versions', () => {
+  it('creates, patches, and returns 409 on a stale version', async () => {
+    const { call } = await testApp()
+    const p = await json<Person>(
+      await call('POST', '/people', { name: 'Teszt Elek', birthDate: '197?.??.??' }),
+    )
+    expect(p.birthDate).toBe('197?.??.??')
+    const patched = await call('PATCH', `/people/${p.id}`, { name: 'Új', version: p.version })
+    expect(patched.status).toBe(200)
+    const stale = await call('PATCH', `/people/${p.id}`, { name: 'Régi', version: p.version })
+    expect(stale.status).toBe(409)
+    expect((await call('PATCH', '/people/nope', { version: 1 })).status).toBe(404)
+  })
+  it('rejects invalid input', async () => {
+    const { call } = await testApp()
+    expect((await call('POST', '/people', { sex: 'x' })).status).toBe(400)
+    expect((await call('PATCH', '/people/a', { name: 'x' })).status).toBe(400)
+  })
+  it('replaces custom fields and bumps the version', async () => {
+    const { call } = await testApp()
+    const p = await json<Person>(await call('POST', '/people', { name: 'A' }))
+    const res = await call('PUT', `/people/${p.id}/fields`, {
+      version: p.version,
+      fields: [{ label: 'Becenév', value: 'Eli' }],
+    })
+    expect(res.status).toBe(200)
+    expect((await call('PUT', `/people/${p.id}/fields`, { version: p.version, fields: [] })).status).toBe(409)
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.fields).toHaveLength(1)
+    expect(tree.people[0]?.version).toBe(2)
+  })
+})
+
+describe('unions and links', () => {
+  async function setup() {
+    const t = await testApp()
+    const mk = async (name: string) => (await json<Person>(await t.call('POST', '/people', { name }))).id
+    return { ...t, mk }
+  }
+  it('builds a family and enforces link rules over HTTP', async () => {
+    const { call, mk } = await setup()
+    const [a, b, c, d, x] = [await mk('A'), await mk('B'), await mk('C'), await mk('D'), await mk('X')]
+    const u = (await json<{ id: string }>(await call('POST', '/unions', { partners: [a, b], children: [c] })))
+      .id
+    expect((await call('POST', `/unions/${u}/partners`, { personId: x })).status).toBe(422) // third parent
+    const u2 = (await json<{ id: string }>(await call('POST', '/unions', { partners: [c, d] }))).id
+    expect((await call('POST', `/unions/${u2}/children`, { personId: a })).status).toBe(422) // cycle
+    const u3 = (await json<{ id: string }>(await call('POST', '/unions', { partners: [x] }))).id
+    const r = await call('POST', `/unions/${u3}/children`, { personId: c }) // second parent union
+    expect(r.status).toBe(422)
+    expect((await json<{ error: string }>(r)).error).toBe('second_parent_union')
+    expect((await call('POST', `/unions/${u2}/children`, { personId: x })).status).toBe(201)
+  })
+  it('union date uses versions too', async () => {
+    const { call, mk } = await setup()
+    const u = (
+      await json<{ id: string }>(
+        await call('POST', '/unions', { partners: [await mk('A')], dateText: 'első házasság' }),
+      )
+    ).id
+    expect(
+      (await call('PATCH', `/unions/${u}`, { dateText: '1994.07.16 - 2003.05.09', version: 1 })).status,
+    ).toBe(200)
+    expect((await call('PATCH', `/unions/${u}`, { dateText: 'x', version: 1 })).status).toBe(409)
+  })
+  it('deleting a person removes links, empty unions, and reports blobs', async () => {
+    const { call, mk, db, deleted } = await setup()
+    const [a, c] = [await mk('A'), await mk('C')]
+    await call('POST', '/unions', { partners: [a], children: [c] })
+    const { photo } = await import('./db/schema')
+    await db.insert(photo).values({
+      id: 'ph1',
+      personId: a,
+      blobPath: 'a/full.jpg',
+      thumbPath: 'a/thumb.jpg',
+      width: 1,
+      height: 1,
+    })
+    expect((await call('DELETE', `/people/${a}`)).status).toBe(200)
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.people.map((p) => p.id)).toEqual([c])
+    expect(tree.unions).toEqual([])
+    expect(deleted).toEqual([['a/full.jpg', 'a/thumb.jpg']])
+  })
+})
+
+describe('import', () => {
+  const file = parseFamilyFile({
+    people: { a: { name: 'A', sex: 'm' }, b: { name: 'B', sex: 'f' }, c: { name: 'C', birth: '1983' } },
+    unions: { u1: { partners: ['a', 'b'], date: '1994.07.16 - 2003.05.09', children: ['c'] } },
+  })
+  it('imports in one go, refuses a non-empty db without force', async () => {
+    const { db, call } = await testApp()
+    expect(await importFamily(db, file)).toEqual({ people: 3, unions: 1, partners: 2, children: 1 })
+    await expect(importFamily(db, file)).rejects.toMatchObject({ status: 409 })
+    expect(await importFamily(db, file, { force: true })).toMatchObject({ people: 3 })
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.unions[0]?.children).toEqual(['c'])
+    expect(tree.people.find((p) => p.id === 'c')?.birthDate).toBe('1983')
+  })
+})

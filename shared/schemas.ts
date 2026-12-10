@@ -1,0 +1,116 @@
+import { z } from 'zod'
+
+const str = (max: number) => z.string().max(max)
+export const sexSchema = z.enum(['m', 'f', 'u'])
+
+// ---- Inputs ----
+export const loginInput = z.object({ user: str(200), password: str(500) })
+
+const personFields = {
+  name: str(200),
+  sex: sexSchema,
+  birthDate: str(100),
+  birthPlace: str(200),
+  deathDate: str(100),
+  deathPlace: str(200),
+  occupation: str(200),
+  note: str(10_000),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  profilePhotoId: z.string().nullable(),
+}
+export const personCreateInput = z.object(personFields).partial()
+export const personPatchInput = z.object(personFields).partial().extend({ version: z.int() })
+
+export const fieldsInput = z.object({
+  version: z.int(),
+  fields: z.array(z.object({ id: str(100).optional(), label: str(200).min(1), value: str(5_000) })).max(100),
+})
+
+export const unionCreateInput = z.object({
+  partners: z.array(z.string()).min(1).max(2),
+  children: z.array(z.string()).default([]),
+  dateText: str(200).default(''),
+})
+export const unionPatchInput = z.object({ dateText: str(200), version: z.int() })
+export const personRefInput = z.object({ personId: z.string().min(1) })
+
+export const photoRegisterInput = z.object({
+  blobPath: str(500),
+  thumbPath: str(500),
+  width: z.int().positive().max(20_000),
+  height: z.int().positive().max(20_000),
+  year: z.int().min(1800).max(new Date().getFullYear()).nullable().default(null),
+  description: str(2_000).default(''),
+})
+export const photoPatchInput = z.object({
+  year: z.int().min(1800).max(new Date().getFullYear()).nullable().optional(),
+  description: str(2_000).optional(),
+  position: z.int().min(0).optional(),
+})
+
+// ---- Outputs ----
+export const personSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sex: sexSchema,
+  birthDate: z.string(),
+  birthPlace: z.string(),
+  deathDate: z.string(),
+  deathPlace: z.string(),
+  occupation: z.string(),
+  note: z.string(),
+  x: z.number(),
+  y: z.number(),
+  profilePhotoId: z.string().nullable(),
+  version: z.int(),
+})
+export const fieldSchema = z.object({
+  id: z.string(),
+  personId: z.string(),
+  label: z.string(),
+  value: z.string(),
+  position: z.int(),
+})
+export const unionSchema = z.object({
+  id: z.string(),
+  dateText: z.string(),
+  version: z.int(),
+  partners: z.array(z.string()),
+  children: z.array(z.string()),
+})
+export const photoSchema = z.object({
+  id: z.string(),
+  personId: z.string(),
+  width: z.int(),
+  height: z.int(),
+  year: z.int().nullable(),
+  description: z.string(),
+  position: z.int(),
+})
+export const treeSchema = z.object({
+  people: z.array(personSchema),
+  fields: z.array(fieldSchema),
+  unions: z.array(unionSchema),
+  photos: z.array(photoSchema),
+})
+
+export type Person = z.infer<typeof personSchema>
+export type Field = z.infer<typeof fieldSchema>
+export type Union = z.infer<typeof unionSchema>
+export type Photo = z.infer<typeof photoSchema>
+export type Tree = z.infer<typeof treeSchema>
+export type PersonPatch = z.infer<typeof personPatchInput>
+
+export type ApiErrorCode =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'invalid'
+  | 'rate_limited'
+  | 'self'
+  | 'cycle'
+  | 'third_parent'
+  | 'second_parent_union'
+  | 'duplicate'

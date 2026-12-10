@@ -1,0 +1,350 @@
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
+import {
+  validateAddChild,
+  validateAddPartner,
+  validateNewUnion,
+  type LinkError,
+  type UnionLinks,
+} from '../src/lib/graph'
+import type { FamilyFile } from '../src/lib/import'
+import type { Photo, Tree } from '../shared/schemas'
+import type { z } from 'zod'
+import type {
+  fieldsInput,
+  personCreateInput,
+  personPatchInput,
+  photoPatchInput,
+  photoRegisterInput,
+} from '../shared/schemas'
+import { schema, type Db } from './db/client'
+import { AppError } from './errors'
+
+const { person, field, union, unionPartner, unionChild, photo, loginAttempt } = schema
+const newId = () => crypto.randomUUID()
+
+const personCols = {
+  id: person.id,
+  name: person.name,
+  sex: person.sex,
+  birthDate: person.birthDate,
+  birthPlace: person.birthPlace,
+  deathDate: person.deathDate,
+  deathPlace: person.deathPlace,
+  occupation: person.occupation,
+  note: person.note,
+  x: person.x,
+  y: person.y,
+  profilePhotoId: person.profilePhotoId,
+  version: person.version,
+}
+const photoCols = {
+  id: photo.id,
+  personId: photo.personId,
+  width: photo.width,
+  height: photo.height,
+  year: photo.year,
+  description: photo.description,
+  position: photo.position,
+}
+
+// ---------- reads ----------
+
+export async function loadUnionLinks(db: Db): Promise<UnionLinks[]> {
+  const [unions, partners, children] = await Promise.all([
+    db.select({ id: union.id }).from(union),
+    db.select().from(unionPartner),
+    db.select().from(unionChild),
+  ])
+  return unions.map((u) => ({
+    id: u.id,
+    partners: partners.filter((p) => p.unionId === u.id).map((p) => p.personId),
+    children: children.filter((c) => c.unionId === u.id).map((c) => c.personId),
+  }))
+}
+
+export async function getTree(db: Db): Promise<Tree> {
+  const [people, fields, unions, photos, links] = await Promise.all([
+    db.select(personCols).from(person).orderBy(asc(person.createdAt), asc(person.id)),
+    db.select().from(field).orderBy(asc(field.position)),
+    db.select().from(union).orderBy(asc(union.id)),
+    db.select(photoCols).from(photo).orderBy(asc(photo.position), asc(photo.createdAt)),
+    loadUnionLinks(db),
+  ])
+  const byId = new Map(links.map((l) => [l.id, l]))
+  return {
+    people,
+    fields,
+    unions: unions.map((u) => ({
+      ...u,
+      partners: byId.get(u.id)?.partners ?? [],
+      children: byId.get(u.id)?.children ?? [],
+    })),
+    photos,
+  }
+}
+
+export async function listPhotoPaths(db: Db, personId: string): Promise<string[]> {
+  const rows = await db.select().from(photo).where(eq(photo.personId, personId))
+  return rows.flatMap((r) => [r.blobPath, r.thumbPath])
+}
+
+// ---------- people ----------
+
+export async function createPerson(db: Db, input: z.infer<typeof personCreateInput>) {
+  const [row] = await db
+    .insert(person)
+    .values({ ...input, id: newId() })
+    .returning(personCols)
+  return row!
+}
+
+async function conflictOrMissing(db: Db, id: string): Promise<never> {
+  const [row] = await db.select({ id: person.id }).from(person).where(eq(person.id, id))
+  throw row ? new AppError(409, 'conflict', 'stale version') : new AppError(404, 'not_found')
+}
+
+export async function updatePerson(db: Db, id: string, patch: z.infer<typeof personPatchInput>) {
+  const { version, ...values } = patch
+  const [row] = await db
+    .update(person)
+    .set({ ...values, version: sql`${person.version} + 1`, updatedAt: new Date() })
+    .where(and(eq(person.id, id), eq(person.version, version)))
+    .returning(personCols)
+  return row ?? (await conflictOrMissing(db, id))
+}
+
+/** Deletes a person and everything hanging off them. Returns blob paths the caller must delete. */
+export async function deletePerson(db: Db, id: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const [exists] = await tx.select({ id: person.id }).from(person).where(eq(person.id, id))
+    if (!exists) throw new AppError(404, 'not_found')
+    const paths = await listPhotoPaths(tx, id)
+    await tx.update(person).set({ profilePhotoId: null }).where(eq(person.id, id))
+    await tx.delete(person).where(eq(person.id, id))
+    await tx
+      .delete(union)
+      .where(sql`${union.id} not in (select ${unionPartner.unionId} from ${unionPartner})`)
+    return paths
+  })
+}
+
+export async function setFields(db: Db, personId: string, input: z.infer<typeof fieldsInput>) {
+  return db.transaction(async (tx) => {
+    const [bumped] = await tx
+      .update(person)
+      .set({ version: sql`${person.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(person.id, personId), eq(person.version, input.version)))
+      .returning({ id: person.id })
+    if (!bumped) return conflictOrMissing(tx, personId)
+    await tx.delete(field).where(eq(field.personId, personId))
+    if (input.fields.length)
+      await tx.insert(field).values(
+        input.fields.map((f, position) => ({
+          id: newId(),
+          personId,
+          label: f.label,
+          value: f.value,
+          position,
+        })),
+      )
+    return tx.select().from(field).where(eq(field.personId, personId)).orderBy(asc(field.position))
+  })
+}
+
+// ---------- unions ----------
+
+const linkError = (e: LinkError) => new AppError(422, e)
+
+async function requirePeople(db: Db, ids: string[]) {
+  if (!ids.length) return
+  const found = await db.select({ id: person.id }).from(person).where(inArray(person.id, ids))
+  if (found.length !== new Set(ids).size) throw new AppError(404, 'not_found', 'unknown person')
+}
+
+async function loadUnion(db: Db, id: string) {
+  const [u] = await db.select().from(union).where(eq(union.id, id))
+  if (!u) throw new AppError(404, 'not_found')
+  return u
+}
+
+export async function createUnion(
+  db: Db,
+  input: { partners: string[]; children: string[]; dateText: string },
+) {
+  return db.transaction(async (tx) => {
+    await requirePeople(tx, [...input.partners, ...input.children])
+    const err = validateNewUnion(await loadUnionLinks(tx), input.partners, input.children)
+    if (err) throw linkError(err)
+    const id = newId()
+    await tx.insert(union).values({ id, dateText: input.dateText })
+    await tx.insert(unionPartner).values(input.partners.map((personId) => ({ unionId: id, personId })))
+    if (input.children.length)
+      await tx.insert(unionChild).values(input.children.map((personId) => ({ unionId: id, personId })))
+    return id
+  })
+}
+
+export async function updateUnion(db: Db, id: string, input: { dateText: string; version: number }) {
+  const [row] = await db
+    .update(union)
+    .set({ dateText: input.dateText, version: sql`${union.version} + 1` })
+    .where(and(eq(union.id, id), eq(union.version, input.version)))
+    .returning()
+  if (row) return row
+  await loadUnion(db, id)
+  throw new AppError(409, 'conflict', 'stale version')
+}
+
+export async function deleteUnion(db: Db, id: string) {
+  await loadUnion(db, id)
+  await db.delete(union).where(eq(union.id, id))
+}
+
+export async function addPartner(db: Db, unionId: string, personId: string) {
+  await db.transaction(async (tx) => {
+    await loadUnion(tx, unionId)
+    await requirePeople(tx, [personId])
+    const err = validateAddPartner(await loadUnionLinks(tx), unionId, personId)
+    if (err) throw linkError(err)
+    await tx.insert(unionPartner).values({ unionId, personId })
+  })
+}
+
+export async function removePartner(db: Db, unionId: string, personId: string) {
+  await db.transaction(async (tx) => {
+    const del = await tx
+      .delete(unionPartner)
+      .where(and(eq(unionPartner.unionId, unionId), eq(unionPartner.personId, personId)))
+      .returning()
+    if (!del.length) throw new AppError(404, 'not_found')
+    const left = await tx.select().from(unionPartner).where(eq(unionPartner.unionId, unionId))
+    if (!left.length) await tx.delete(union).where(eq(union.id, unionId)) // a union without partners is meaningless
+  })
+}
+
+export async function addChild(db: Db, unionId: string, personId: string) {
+  await db.transaction(async (tx) => {
+    await loadUnion(tx, unionId)
+    await requirePeople(tx, [personId])
+    const err = validateAddChild(await loadUnionLinks(tx), unionId, personId)
+    if (err) throw linkError(err)
+    await tx.insert(unionChild).values({ unionId, personId })
+  })
+}
+
+export async function removeChild(db: Db, unionId: string, personId: string) {
+  const del = await db
+    .delete(unionChild)
+    .where(and(eq(unionChild.unionId, unionId), eq(unionChild.personId, personId)))
+    .returning()
+  if (!del.length) throw new AppError(404, 'not_found')
+}
+
+// ---------- photos ----------
+
+export async function addPhoto(
+  db: Db,
+  personId: string,
+  input: z.infer<typeof photoRegisterInput>,
+): Promise<Photo> {
+  await requirePeople(db, [personId])
+  const [{ next } = { next: 0 }] = await db
+    .select({ next: sql<number>`coalesce(max(${photo.position}), -1) + 1` })
+    .from(photo)
+    .where(eq(photo.personId, personId))
+  const [row] = await db
+    .insert(photo)
+    .values({ ...input, id: newId(), personId, position: next })
+    .returning(photoCols)
+  return row!
+}
+
+export async function updatePhoto(
+  db: Db,
+  id: string,
+  patch: z.infer<typeof photoPatchInput>,
+): Promise<Photo> {
+  if (!Object.keys(patch).length) {
+    const [row] = await db.select(photoCols).from(photo).where(eq(photo.id, id))
+    if (!row) throw new AppError(404, 'not_found')
+    return row
+  }
+  const [row] = await db.update(photo).set(patch).where(eq(photo.id, id)).returning(photoCols)
+  if (!row) throw new AppError(404, 'not_found')
+  return row
+}
+
+export async function getPhotoRow(db: Db, id: string) {
+  const [row] = await db.select().from(photo).where(eq(photo.id, id))
+  if (!row) throw new AppError(404, 'not_found')
+  return row
+}
+
+/** Deletes the photo row (clearing the profile photo if needed). Returns blob paths to delete. */
+export async function deletePhoto(db: Db, id: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const row = await getPhotoRow(tx, id)
+    await tx.update(person).set({ profilePhotoId: null }).where(eq(person.profilePhotoId, id))
+    await tx.delete(photo).where(eq(photo.id, id))
+    return [row.blobPath, row.thumbPath]
+  })
+}
+
+// ---------- login rate limit ----------
+
+const WINDOW_MS = 15 * 60 * 1000
+export const MAX_FAILED_LOGINS = 5
+
+export async function tooManyFailures(db: Db, ip: string, now = new Date()): Promise<boolean> {
+  const since = new Date(now.getTime() - WINDOW_MS)
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(loginAttempt)
+    .where(and(eq(loginAttempt.ip, ip), gt(loginAttempt.at, since)))
+  return (r?.n ?? 0) >= MAX_FAILED_LOGINS
+}
+
+export async function recordFailure(db: Db, ip: string, now = new Date()) {
+  await db.insert(loginAttempt).values({ ip, at: now })
+  await db.delete(loginAttempt).where(sql`${loginAttempt.at} < ${new Date(now.getTime() - WINDOW_MS)}`)
+}
+
+// ---------- import ----------
+
+export async function importFamily(db: Db, data: FamilyFile, opts: { force?: boolean } = {}) {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select({ n: sql<number>`count(*)::int` }).from(person)
+    if ((existing?.n ?? 0) > 0) {
+      if (!opts.force) throw new AppError(409, 'conflict', 'database is not empty; use --force to overwrite')
+      await tx.delete(union)
+      await tx.delete(person)
+    }
+    const people = Object.entries(data.people)
+    for (let i = 0; i < people.length; i += 500)
+      await tx.insert(person).values(
+        people.slice(i, i + 500).map(([id, p]) => ({
+          id,
+          name: p.name,
+          sex: p.sex,
+          birthDate: p.birth,
+          deathDate: p.death,
+          occupation: p.job,
+          note: p.note,
+          x: p.x,
+          y: p.y,
+        })),
+      )
+    const unions = Object.entries(data.unions)
+    if (unions.length) await tx.insert(union).values(unions.map(([id, u]) => ({ id, dateText: u.date })))
+    const partners = unions.flatMap(([unionId, u]) => u.partners.map((personId) => ({ unionId, personId })))
+    const children = unions.flatMap(([unionId, u]) => u.children.map((personId) => ({ unionId, personId })))
+    if (partners.length) await tx.insert(unionPartner).values(partners)
+    if (children.length) await tx.insert(unionChild).values(children)
+    return {
+      people: people.length,
+      unions: unions.length,
+      partners: partners.length,
+      children: children.length,
+    }
+  })
+}
