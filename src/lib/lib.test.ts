@@ -189,3 +189,34 @@ describe('relativePosition', () => {
     expect(relativePosition('child', { x: 0, y: 0 }, []).y).toBeGreaterThan(0)
   })
 })
+
+import { fitWithin, isAcceptedFile, parseYear, sortPhotos } from './photos.js'
+
+describe('photo helpers', () => {
+  it('fits within the longest side without upscaling', () => {
+    expect(fitWithin(4800, 3600, 2400)).toEqual({ width: 2400, height: 1800 })
+    expect(fitWithin(1000, 3000, 320)).toEqual({ width: 107, height: 320 })
+    expect(fitWithin(100, 50, 2400)).toEqual({ width: 100, height: 50 })
+  })
+  it('sorts by year with unknown last', () => {
+    const ps = [
+      { year: null, position: 0 },
+      { year: 1990, position: 2 },
+      { year: 1950, position: 1 },
+      { year: 1990, position: 1 },
+    ]
+    expect(sortPhotos(ps)).toEqual([ps[2], ps[3], ps[1], ps[0]])
+  })
+  it('validates years', () => {
+    const now = new Date('2026-06-01')
+    expect(parseYear('', now)).toBeNull()
+    expect(parseYear('1799', now)).toBeUndefined()
+    expect(parseYear('2027', now)).toBeUndefined()
+    expect(parseYear('1956', now)).toBe(1956)
+    expect(parseYear('19x6', now)).toBeUndefined()
+  })
+  it('accepts images including HEIC by name', () => {
+    expect(isAcceptedFile({ type: '', name: 'IMG_1.HEIC' })).toBe(true)
+    expect(isAcceptedFile({ type: 'image/gif', name: 'a.gif' })).toBe(false)
+  })
+})

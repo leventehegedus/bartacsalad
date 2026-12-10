@@ -17,6 +17,7 @@ export const EDITABLE = [
   'note',
   'x',
   'y',
+  'profilePhotoId',
 ] as const
 export type PersonPatchValues = Partial<Pick<Person, (typeof EDITABLE)[number]>>
 

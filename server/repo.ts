@@ -106,6 +106,13 @@ async function conflictOrMissing(db: Db, id: string): Promise<never> {
 
 export async function updatePerson(db: Db, id: string, patch: z.infer<typeof personPatchInput>) {
   const { version, ...values } = patch
+  if (values.profilePhotoId) {
+    const [ph] = await db
+      .select({ personId: photo.personId })
+      .from(photo)
+      .where(eq(photo.id, values.profilePhotoId))
+    if (ph?.personId !== id) throw new AppError(400, 'invalid', 'profile photo must belong to the person')
+  }
   const [row] = await db
     .update(person)
     .set({ ...values, version: sql`${person.version} + 1`, updatedAt: new Date() })
@@ -329,6 +336,9 @@ export async function addRelative(db: Db, anchorId: string, input: z.infer<typeo
 }
 
 // ---------- photos ----------
+
+export const personExists = (db: Db, id: string) =>
+  db.select({ id: person.id }).from(person).where(eq(person.id, id))
 
 export async function addPhoto(
   db: Db,

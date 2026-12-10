@@ -61,6 +61,17 @@ export const photoRegisterInput = z.object({
   year: z.int().min(1800).max(new Date().getFullYear()).nullable().default(null),
   description: str(2_000).default(''),
 })
+/** Only the token-generation event is accepted; upload-completed callbacks are not used. */
+export const uploadTokenInput = z.object({
+  type: z.literal('blob.generate-client-token'),
+  payload: z
+    .object({
+      pathname: str(500),
+      clientPayload: z.string().max(500).nullable(),
+      multipart: z.boolean(),
+    })
+    .loose(),
+})
 export const photoPatchInput = z.object({
   year: z.int().min(1800).max(new Date().getFullYear()).nullable().optional(),
   description: str(2_000).optional(),

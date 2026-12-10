@@ -3,6 +3,8 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   testMatch: '*.spec.ts',
+  // All specs share one in-memory API, so run them one at a time.
+  workers: 1,
   use: { baseURL: 'http://localhost:5173', locale: 'hu-HU' },
   webServer: [
     {
@@ -17,6 +19,7 @@ export default defineConfig({
       command: 'pnpm dev --port 5173 --strictPort',
       url: 'http://localhost:5173',
       reuseExistingServer: !process.env.CI,
+      env: { VITE_E2E_FAKE_BLOB: '1' },
     },
   ],
 })

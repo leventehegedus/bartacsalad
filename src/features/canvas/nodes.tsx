@@ -3,6 +3,7 @@ import { memo } from 'react'
 import { hu } from '@/content/hu'
 import { NODE_H, NODE_W } from '@/lib/placement'
 import { lifeText } from '@/lib/people'
+import { photoUrl } from '@/lib/photos'
 import { cn } from '@/lib/utils'
 import type { FlowNode } from '@/lib/flow'
 
@@ -31,9 +32,27 @@ export const PersonNode = memo(function PersonNode({ data }: PersonProps) {
       <Handle id="t" type="target" position={Position.Top} className="!invisible" />
       <Handle id="l" type="target" position={Position.Left} className="!invisible" />
       <Handle id="r" type="source" position={Position.Right} className="!invisible" />
+      {p.profilePhotoId && (
+        <img
+          src={photoUrl(p.profilePhotoId, 'thumb')}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="size-10 shrink-0 rounded-full border object-cover"
+        />
+      )}
       <div className="line-clamp-2 font-serif text-[15px] leading-tight">{p.name || hu.tree.untitled}</div>
       {life && <div>{life}</div>}
-      {p.occupation && <div className="line-clamp-3 text-[11px] opacity-75">{p.occupation}</div>}
+      {p.occupation && (
+        <div
+          className={
+            p.profilePhotoId ? 'line-clamp-1 text-[11px] opacity-75' : 'line-clamp-3 text-[11px] opacity-75'
+          }
+        >
+          {p.occupation}
+        </div>
+      )}
     </div>
   )
 })

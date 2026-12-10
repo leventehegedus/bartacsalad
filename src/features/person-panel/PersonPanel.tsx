@@ -3,6 +3,7 @@ import type { Tree } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hu } from '@/content/hu'
+import { PhotosTab } from '../photos/PhotosTab'
 import { DataTab } from './DataTab'
 import { RelationsTab } from './RelationsTab'
 
@@ -48,7 +49,7 @@ export function PersonPanel({
             />
           </TabsContent>
           <TabsContent value="photos">
-            <p className="text-muted-foreground text-sm">{hu.panel.photosLater}</p>
+            <PhotosTab person={p} photos={tree.photos.filter((ph) => ph.personId === p.id)} />
           </TabsContent>
           <TabsContent value="relations">
             <RelationsTab tree={tree} personId={p.id} onSelect={(id) => onSelect(id || null)} />

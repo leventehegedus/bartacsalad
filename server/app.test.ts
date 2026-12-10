@@ -208,3 +208,65 @@ describe('relatives', () => {
     expect((await json<Tree>(res)).people[0]?.id).toBe(me)
   })
 })
+
+describe('photos', () => {
+  async function setup() {
+    const t = await testApp()
+    const me = (await json<Person>(await t.call('POST', '/people', { name: 'Fotós' }))).id
+    const full = `people/${me}/a-full.jpg`
+    const thumb = `people/${me}/a-thumb.jpg`
+    t.mem.put(full, new Uint8Array([1, 2, 3]), 'image/jpeg')
+    t.mem.put(thumb, new Uint8Array([4]), 'image/jpeg')
+    const reg = {
+      blobPath: full,
+      thumbPath: thumb,
+      width: 10,
+      height: 10,
+      year: 1990,
+      description: 'Nyaralás',
+    }
+    return { ...t, me, reg }
+  }
+  type Ph = { id: string; year: number | null }
+  it('registers only existing blobs under the person prefix', async () => {
+    const { call, me, reg } = await setup()
+    expect(
+      (await call('POST', `/people/${me}/photos`, { ...reg, blobPath: 'people/other/x.jpg' })).status,
+    ).toBe(400)
+    expect(
+      (await call('POST', `/people/${me}/photos`, { ...reg, blobPath: `people/${me}/missing.jpg` })).status,
+    ).toBe(400)
+    expect((await call('POST', `/people/${me}/photos`, { ...reg, year: 1700 })).status).toBe(400)
+    expect((await call('POST', `/people/${me}/photos`, reg)).status).toBe(201)
+  })
+  it('streams the file privately, edits, sets profile photo, deletes blobs', async () => {
+    const { call, me, reg, deleted } = await setup()
+    const ph = await json<Ph>(await call('POST', `/people/${me}/photos`, reg))
+    const file = await call('GET', `/photos/${ph.id}/file?size=thumb`)
+    expect(file.headers.get('cache-control')).toMatch(/^private/)
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([4]))
+    expect((await json<Ph>(await call('PATCH', `/photos/${ph.id}`, { year: null }))).year).toBeNull()
+    const other = await json<Person>(await call('POST', '/people', { name: 'Más' }))
+    expect((await call('PATCH', `/people/${other.id}`, { profilePhotoId: ph.id, version: 1 })).status).toBe(
+      400,
+    )
+    expect((await call('PATCH', `/people/${me}`, { profilePhotoId: ph.id, version: 1 })).status).toBe(200)
+    expect((await call('DELETE', `/photos/${ph.id}`)).status).toBe(200)
+    expect(deleted).toEqual([[reg.blobPath, reg.thumbPath]])
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.people.find((p) => p.id === me)?.profilePhotoId).toBeNull()
+  })
+  it('only issues upload tokens for paths of existing people', async () => {
+    const { call, me } = await setup()
+    const ev = (pathname: string) => ({
+      type: 'blob.generate-client-token',
+      payload: { pathname, clientPayload: null, multipart: false },
+    })
+    expect((await call('POST', '/photos/upload-token', ev(`people/${me}/x.jpg`))).status).toBe(200)
+    expect((await call('POST', '/photos/upload-token', ev('people/nobody/x.jpg'))).status).toBe(400)
+    expect((await call('POST', '/photos/upload-token', ev(`people/${me}/../x.jpg`))).status).toBe(400)
+    expect(
+      (await call('POST', '/photos/upload-token', { type: 'blob.upload-completed', payload: {} })).status,
+    ).toBe(400)
+  })
+})

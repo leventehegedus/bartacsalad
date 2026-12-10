@@ -7,6 +7,9 @@ import {
   personCreateInput,
   personPatchInput,
   personRefInput,
+  photoPatchInput,
+  photoRegisterInput,
+  uploadTokenInput,
   relativeInput,
   unionCreateInput,
   unionPatchInput,
@@ -118,6 +121,51 @@ export function createApp({ db, config, blob = vercelBlob }: AppDeps) {
   app.get('/export', async (c) => {
     c.header('content-disposition', 'attachment; filename="barta-csaladfa.json"')
     return c.json({ exportedAt: new Date().toISOString(), ...(await repo.getTree(db)) })
+  })
+
+  // ---- photos ----
+  const photoPrefix = (personId: string) => `people/${personId}/`
+
+  app.post('/photos/upload-token', async (c) => {
+    const input = await body(c, uploadTokenInput)
+    const ok = async (pathname: string) => {
+      const m = /^people\/([^/]+)\/[\w.-]+$/.exec(pathname)
+      if (!m?.[1]) return false
+      const [p] = await repo.personExists(db, m[1])
+      return !!p
+    }
+    if (!(await ok(input.payload.pathname))) throw new AppError(400, 'invalid', 'pathname not allowed')
+    return c.json(await blob.uploadToken(c.req.raw, input as never, ok))
+  })
+
+  app.post('/people/:id/photos', async (c) => {
+    const id = c.req.param('id')
+    const input = await body(c, photoRegisterInput)
+    for (const path of [input.blobPath, input.thumbPath]) {
+      if (!path.startsWith(photoPrefix(id))) throw new AppError(400, 'invalid', 'blob path not allowed')
+      if (!(await blob.exists(path))) throw new AppError(400, 'invalid', 'blob not found')
+    }
+    return c.json(await repo.addPhoto(db, id, input), 201)
+  })
+
+  app.patch('/photos/:id', async (c) =>
+    c.json(await repo.updatePhoto(db, c.req.param('id'), await body(c, photoPatchInput))),
+  )
+
+  app.delete('/photos/:id', async (c) => {
+    const paths = await repo.deletePhoto(db, c.req.param('id'))
+    await blob.del(paths).catch((e) => console.error('blob cleanup failed', e))
+    return c.json({ ok: true })
+  })
+
+  app.get('/photos/:id/file', async (c) => {
+    const row = await repo.getPhotoRow(db, c.req.param('id'))
+    const file = await blob.read(c.req.query('size') === 'thumb' ? row.thumbPath : row.blobPath)
+    if (!file) throw new AppError(404, 'not_found')
+    return new Response(file.stream, {
+      // Paths carry a random suffix and never change, so the browser may keep them; never shared caches.
+      headers: { 'content-type': file.contentType, 'cache-control': 'private, max-age=31536000, immutable' },
+    })
   })
 
   app.post('/unions', async (c) =>

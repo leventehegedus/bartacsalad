@@ -1,0 +1,31 @@
+import type { Photo } from '../../shared/schemas.js'
+
+export const FULL_MAX = 2400
+export const THUMB_MAX = 320
+export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
+
+/** Scale (w, h) so the longest side is at most `max`; never upscales. */
+export function fitWithin(w: number, h: number, max: number): { width: number; height: number } {
+  const k = Math.min(1, max / Math.max(w, h))
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }
+}
+
+/** By year ascending, unknown year last, then by position. */
+export function sortPhotos<T extends Pick<Photo, 'year' | 'position'>>(photos: T[]): T[] {
+  return [...photos].sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.position - b.position)
+}
+
+/** Empty string means "unknown". Returns undefined if invalid. */
+export function parseYear(text: string, now = new Date()): number | null | undefined {
+  const t = text.trim()
+  if (!t) return null
+  if (!/^\d{4}$/.test(t)) return undefined
+  const y = Number(t)
+  return y >= 1800 && y <= now.getFullYear() ? y : undefined
+}
+
+export const isHeic = (f: { type: string; name: string }) =>
+  /image\/hei[cf]/.test(f.type) || /\.hei[cf]$/i.test(f.name)
+export const isAcceptedFile = (f: { type: string; name: string }) =>
+  ACCEPTED_TYPES.includes(f.type) || isHeic(f)
+export const photoUrl = (id: string, size: 'thumb' | 'full') => `/api/photos/${id}/file?size=${size}`
