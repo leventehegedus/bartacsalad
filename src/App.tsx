@@ -1,9 +1,16 @@
 import { hu } from '@/content/hu'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { useSession } from '@/features/auth/useSession'
+import { TreePage } from '@/features/canvas/TreePage'
 
 export default function App() {
-  return (
-    <main className="flex min-h-svh items-center justify-center">
-      <h1 className="text-2xl font-semibold">{hu.appName}</h1>
-    </main>
-  )
+  const session = useSession()
+  if (session.isPending) return <p className="p-4">{hu.loading}</p>
+  if (session.isError)
+    return (
+      <p role="alert" className="p-4">
+        {hu.tree.loadError}
+      </p>
+    )
+  return session.data ? <TreePage /> : <LoginPage />
 }

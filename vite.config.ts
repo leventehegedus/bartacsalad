@@ -11,5 +11,16 @@ export default defineConfig({
       '@shared': path.resolve(import.meta.dirname, 'shared'),
     },
   },
-  server: { proxy: { '/api': 'http://localhost:3000' } },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        // The API compares Origin with the public host; the proxy would otherwise present :3000.
+        configure: (proxy) =>
+          proxy.on('proxyReq', (req, incoming) =>
+            req.setHeader('x-forwarded-host', incoming.headers.host ?? ''),
+          ),
+      },
+    },
+  },
 })

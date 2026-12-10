@@ -1,8 +1,8 @@
 export type Point = { x: number; y: number }
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
-export const NODE_W = 170
-export const NODE_H = 76
+export const NODE_W = 176
+export const NODE_H = 128
 const GAP = 40
 
 const overlaps = (a: Point, b: Point) =>

@@ -82,3 +82,12 @@ export function validateNewUnion(
   }
   return null
 }
+
+/** People to keep highlighted when `id` is selected: self, ancestors, descendants and the partners of self and descendants. */
+export function kinSet(unions: UnionLinks[], id: string): Set<string> {
+  const descendants = descendantsOf(unions, [id])
+  const set = new Set<string>([id, ...ancestorsOf(unions, [id]), ...descendants])
+  for (const u of unions)
+    if (u.partners.some((p) => p === id || descendants.has(p))) u.partners.forEach((p) => set.add(p))
+  return set
+}

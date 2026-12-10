@@ -1,0 +1,22 @@
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '*.spec.ts',
+  use: { baseURL: 'http://localhost:5173', locale: 'hu-HU' },
+  webServer: [
+    {
+      command: 'pnpm tsx e2e/server.ts',
+      url: 'http://localhost:3000/api/auth/me',
+      reuseExistingServer: !process.env.CI,
+      ignoreHTTPSErrors: true,
+      timeout: 60_000,
+      stdout: 'pipe',
+    },
+    {
+      command: 'pnpm dev --port 5173 --strictPort',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
+})

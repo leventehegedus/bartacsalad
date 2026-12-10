@@ -87,3 +87,60 @@ describe('parseFamilyFile', () => {
     expect(() => parseFamilyFile(bad)).toThrow(/child of both/)
   })
 })
+
+import { buildFlow } from './flow.js'
+import { kinSet } from './graph.js'
+import { lifeText, noteLinks, searchPeople } from './people.js'
+
+describe('kinSet', () => {
+  it('keeps lineage and partners, drops siblings', () => {
+    const us = [u('u1', ['a', 'b'], ['c', 's']), u('u2', ['c', 'd'], ['e'])]
+    expect([...kinSet(us, 'c')].sort()).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+})
+
+describe('people helpers', () => {
+  it('formats life text', () => {
+    expect(lifeText({ birthDate: '1944', deathDate: '' })).toBe('* 1944')
+    expect(lifeText({ birthDate: '', deathDate: '2001' })).toBe('† 2001')
+    expect(lifeText({ birthDate: '1900', deathDate: '1980' })).toBe('1900 – 1980')
+  })
+  it('searches accent-insensitively', () => {
+    const ppl = [{ name: 'Hegedüs Levente' }, { name: 'Barta Antal' }]
+    expect(searchPeople(ppl, 'hegedus lev')).toEqual([ppl[0]])
+    expect(searchPeople(ppl, '')).toEqual([])
+  })
+  it('only extracts https links', () => {
+    expect(noteLinks('x http://a https://b.c/d y')).toEqual(['https://b.c/d'])
+  })
+})
+
+describe('buildFlow', () => {
+  const mk = (id: string, x: number) => ({
+    id,
+    name: id,
+    sex: 'u' as const,
+    birthDate: '',
+    birthPlace: '',
+    deathDate: '',
+    deathPlace: '',
+    occupation: '',
+    note: '',
+    x,
+    y: 0,
+    profilePhotoId: null,
+    version: 1,
+  })
+  it('makes union nodes and edges, dims outside the kin set', () => {
+    const people = [mk('a', 0), mk('b', 300), mk('c', 100), mk('z', 900)]
+    const { nodes, edges } = buildFlow(
+      people,
+      [{ id: 'u1', dateText: '1990', version: 1, partners: ['a', 'b'], children: ['c'] }],
+      'c',
+    )
+    expect(nodes.filter((n) => n.type === 'union')).toHaveLength(1)
+    expect(edges.map((e) => e.id).sort()).toEqual(['u:u1:a', 'u:u1:b', 'u:u1>c'])
+    expect(nodes.find((n) => n.id === 'z')?.data).toMatchObject({ dim: true })
+    expect(nodes.find((n) => n.id === 'a')?.data).toMatchObject({ dim: false })
+  })
+})

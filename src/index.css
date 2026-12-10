@@ -128,3 +128,25 @@
     @apply font-sans;
   }
 }
+
+/* canvas edges */
+.react-flow__edge-path {
+  stroke: var(--muted-foreground);
+  stroke-width: 1.5;
+}
+.react-flow__edge.dim {
+  opacity: 0.2;
+}
+.react-flow__edge.hot .react-flow__edge-path {
+  stroke: var(--primary);
+  stroke-width: 3;
+}
+.react-flow__node-union {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
