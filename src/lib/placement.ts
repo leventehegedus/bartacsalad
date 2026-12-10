@@ -26,3 +26,20 @@ export function findFreeSlot(anchor: Point, occupied: Point[], dir: Direction): 
   }
   return { x: anchor.x + sign * 21 * stepMain, y: anchor.y }
 }
+
+export type RelativeKind = 'father' | 'mother' | 'sibling' | 'partner' | 'child'
+
+/** Where a new relative of `anchor` should appear. */
+export function relativePosition(kind: RelativeKind, anchor: Point, occupied: Point[]): Point {
+  const round = (p: Point) => ({ x: Math.round(p.x), y: Math.round(p.y) })
+  switch (kind) {
+    case 'father':
+      return round(findFreeSlot({ x: anchor.x - 112, y: anchor.y }, occupied, 'up'))
+    case 'mother':
+      return round(findFreeSlot({ x: anchor.x + 112, y: anchor.y }, occupied, 'up'))
+    case 'child':
+      return round(findFreeSlot(anchor, occupied, 'down'))
+    default:
+      return round(findFreeSlot(anchor, occupied, 'right'))
+  }
+}

@@ -1,11 +1,13 @@
 import { Background, Controls, MiniMap, ReactFlow, useReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Person, Tree } from '@shared/schemas'
 import { hu } from '@/content/hu'
 import { buildFlow } from '@/lib/flow'
 import { NODE_H, NODE_W } from '@/lib/placement'
 import { PersonNode, UnionNode } from './nodes'
+import { useEdit } from '../edit/EditProvider'
+import { relativePosition } from '@/lib/placement'
 import { Button } from '@/components/ui/button'
 
 const nodeTypes = { person: PersonNode, union: UnionNode }
@@ -16,10 +18,21 @@ type Props = {
   onSelect: (id: string | null) => void
   /** Increment to re-center on the selected person (search / panel links). */
   focusTick: number
+  onNewPerson: (id: string) => void
 }
 
-export function TreeCanvas({ tree, selectedId, onSelect, focusTick }: Props) {
-  const { nodes, edges } = useMemo(() => buildFlow(tree.people, tree.unions, selectedId), [tree, selectedId])
+export function TreeCanvas({ tree, selectedId, onSelect, focusTick, onNewPerson }: Props) {
+  const { run, ops } = useEdit()
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null)
+  const people = useMemo(
+    () =>
+      drag ? tree.people.map((p) => (p.id === drag.id ? { ...p, x: drag.x, y: drag.y } : p)) : tree.people,
+    [tree.people, drag],
+  )
+  const { nodes, edges } = useMemo(
+    () => buildFlow(people, tree.unions, selectedId),
+    [people, tree.unions, selectedId],
+  )
   const rf = useReactFlow()
   const byId = useMemo(() => new Map<string, Person>(tree.people.map((p) => [p.id, p])), [tree.people])
 
@@ -49,11 +62,21 @@ export function TreeCanvas({ tree, selectedId, onSelect, focusTick }: Props) {
         fitView
         minZoom={0.03}
         maxZoom={2.5}
-        nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
         onlyRenderVisibleElements
         proOptions={{ hideAttribution: true }}
+        onNodesChange={(changes) => {
+          for (const c of changes)
+            if (c.type === 'position' && c.position && c.dragging)
+              setDrag({ id: c.id, x: c.position.x, y: c.position.y })
+        }}
+        onNodeDragStop={(_, n) => {
+          const x = Math.round(n.position.x)
+          const y = Math.round(n.position.y)
+          setDrag(null)
+          void run(() => ops.patchPerson(n.id, { x, y }))
+        }}
         onNodeClick={(_, n) => n.type === 'person' && onSelect(n.id)}
         onPaneClick={() => onSelect(null)}
       >
@@ -65,6 +88,22 @@ export function TreeCanvas({ tree, selectedId, onSelect, focusTick }: Props) {
           nodeColor={(n) => (n.type === 'union' ? 'transparent' : 'var(--muted-foreground)')}
         />
       </ReactFlow>
+      <Button
+        variant="outline"
+        size="sm"
+        className="absolute top-3 left-28 z-10"
+        onClick={async () => {
+          const c = rf.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
+          const pos = relativePosition('partner', { x: c.x - 176, y: c.y }, tree.people)
+          const id = await run(async () => {
+            const r = await ops.createPerson({ name: hu.panel.newPersonName, ...pos })
+            return { result: r.id, undo: r.undo }
+          })
+          if (id) onNewPerson(id)
+        }}
+      >
+        {hu.edit.newPerson}
+      </Button>
       <Button
         variant="outline"
         size="sm"

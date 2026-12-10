@@ -12,6 +12,7 @@ import type { z } from 'zod'
 import type {
   fieldsInput,
   personCreateInput,
+  relativeInput,
   personPatchInput,
   photoPatchInput,
   photoRegisterInput,
@@ -238,6 +239,93 @@ export async function removeChild(db: Db, unionId: string, personId: string) {
     .where(and(eq(unionChild.unionId, unionId), eq(unionChild.personId, personId)))
     .returning()
   if (!del.length) throw new AppError(404, 'not_found')
+}
+
+/** Adds a new person or links an existing one as father/mother/sibling/partner/child of `anchorId`, all in one transaction. */
+export async function addRelative(db: Db, anchorId: string, input: z.infer<typeof relativeInput>) {
+  return db.transaction(async (tx) => {
+    const [anchor] = await tx
+      .select({ id: person.id, sex: person.sex })
+      .from(person)
+      .where(eq(person.id, anchorId))
+    if (!anchor) throw new AppError(404, 'not_found')
+    const links = await loadUnionLinks(tx)
+    const { type } = input
+    const defaultSex =
+      type === 'father'
+        ? 'm'
+        : type === 'mother'
+          ? 'f'
+          : type === 'partner'
+            ? anchor.sex === 'm'
+              ? 'f'
+              : anchor.sex === 'f'
+                ? 'm'
+                : 'u'
+            : 'u'
+    let personId: string
+    let createdPerson = false
+    if (input.existingId) {
+      await requirePeople(tx, [input.existingId])
+      personId = input.existingId
+      if (personId === anchorId) throw linkError('self')
+    } else {
+      personId = (await createPerson(tx, { sex: defaultSex, name: '', ...input.person })).id
+      createdPerson = true
+    }
+    const mineAsPartner = links.filter((u) => u.partners.includes(anchorId))
+    const parentUnion = links.find((u) => u.children.includes(anchorId))
+    let unionId: string
+    let createdUnion = false
+    const newUnion = async (partners: string[], children: string[]) => {
+      const err = validateNewUnion(links, partners, children)
+      if (err) throw linkError(err)
+      unionId = newId()
+      createdUnion = true
+      await tx.insert(union).values({ id: unionId })
+      await tx.insert(unionPartner).values(partners.map((p) => ({ unionId, personId: p })))
+      if (children.length) await tx.insert(unionChild).values(children.map((c) => ({ unionId, personId: c })))
+    }
+    const target = (id: string | undefined) => {
+      const u = links.find((x) => x.id === id)
+      if (!u) throw new AppError(404, 'not_found', 'unknown union')
+      return u
+    }
+    if (type === 'partner') {
+      if (mineAsPartner.some((u) => u.partners.includes(personId))) throw linkError('duplicate')
+      const u = input.unionId ? target(input.unionId) : mineAsPartner.find((x) => x.partners.length === 1)
+      if (u && !u.partners.includes(anchorId))
+        throw new AppError(400, 'invalid', 'anchor is not in that union')
+      if (u) {
+        const err = validateAddPartner(links, u.id, personId)
+        if (err) throw linkError(err)
+        await tx.insert(unionPartner).values({ unionId: u.id, personId })
+        unionId = u.id
+      } else await newUnion([anchorId, personId], [])
+    } else if (type === 'child') {
+      const u = input.unionId ? target(input.unionId) : mineAsPartner.at(-1)
+      if (u && !u.partners.includes(anchorId))
+        throw new AppError(400, 'invalid', 'anchor is not in that union')
+      if (u) {
+        const err = validateAddChild(links, u.id, personId)
+        if (err) throw linkError(err)
+        await tx.insert(unionChild).values({ unionId: u.id, personId })
+        unionId = u.id
+      } else await newUnion([anchorId], [personId])
+    } else if (type === 'sibling') {
+      if (!parentUnion) throw new AppError(422, 'no_parents')
+      const err = validateAddChild(links, parentUnion.id, personId)
+      if (err) throw linkError(err)
+      await tx.insert(unionChild).values({ unionId: parentUnion.id, personId })
+      unionId = parentUnion.id
+    } else if (parentUnion) {
+      const err = validateAddPartner(links, parentUnion.id, personId)
+      if (err) throw linkError(err)
+      await tx.insert(unionPartner).values({ unionId: parentUnion.id, personId })
+      unionId = parentUnion.id
+    } else await newUnion([personId], [anchorId])
+    return { personId, unionId: unionId!, createdPerson, createdUnion }
+  })
 }
 
 // ---------- photos ----------

@@ -164,3 +164,47 @@ describe('import', () => {
     expect(tree.people.find((p) => p.id === 'c')?.birthDate).toBe('1983')
   })
 })
+
+describe('relatives', () => {
+  async function setup() {
+    const t = await testApp()
+    const me = (await json<Person>(await t.call('POST', '/people', { name: 'Én', sex: 'm' }))).id
+    const add = (id: string, body: object) => t.call('POST', `/people/${id}/relatives`, body)
+    return { ...t, me, add }
+  }
+  type Rel = { personId: string; unionId: string; createdPerson: boolean; createdUnion: boolean }
+  it('adds father, mother, sibling, partner and child', async () => {
+    const { me, add, call } = await setup()
+    const f = await json<Rel>(await add(me, { type: 'father' }))
+    expect(f).toMatchObject({ createdPerson: true, createdUnion: true })
+    const m = await json<Rel>(await add(me, { type: 'mother', person: { name: 'Anya' } }))
+    expect(m).toMatchObject({ createdUnion: false, unionId: f.unionId })
+    expect((await add(me, { type: 'father' })).status).toBe(422) // third parent
+    expect((await add(me, { type: 'sibling' })).status).toBe(201)
+    const p = await json<Rel>(await add(me, { type: 'partner' }))
+    const c = await json<Rel>(await add(me, { type: 'child' }))
+    expect(c.unionId).toBe(p.unionId)
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.people).toHaveLength(6)
+    expect(tree.people.find((x) => x.id === f.personId)?.sex).toBe('m')
+    expect(tree.people.find((x) => x.id === p.personId)?.sex).toBe('f')
+  })
+  it('sibling needs parents; links existing people; refuses cycles', async () => {
+    const { me, add, call } = await setup()
+    expect(await json<{ error: string }>(await add(me, { type: 'sibling' }))).toMatchObject({
+      error: 'no_parents',
+    })
+    const other = (await json<Person>(await call('POST', '/people', { name: 'Más' }))).id
+    const r = await json<Rel>(await add(me, { type: 'child', existingId: other }))
+    expect(r.createdPerson).toBe(false)
+    expect((await add(other, { type: 'child', existingId: me })).status).toBe(422) // cycle
+    expect((await add(me, { type: 'partner', existingId: me })).status).toBe(422) // self
+    expect((await add(me, { type: 'partner', person: {}, existingId: other })).status).toBe(400)
+  })
+  it('exports everything', async () => {
+    const { call, me } = await setup()
+    const res = await call('GET', '/export')
+    expect(res.headers.get('content-disposition')).toContain('attachment')
+    expect((await json<Tree>(res)).people[0]?.id).toBe(me)
+  })
+})

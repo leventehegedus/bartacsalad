@@ -12,3 +12,6 @@
 - **Link ops are not version-checked**, only person and union data edits are. Races on links are caught by DB constraints (one parent union per child).
 - **Import rejects** broken references, a child in two unions, and unions without 1-2 partners. Soft problems (impossible dates, cycles, implausible ages) are reported by `pnpm db:seed`, never changed.
 - **API entry** is `api/index.ts` (`export default { fetch }`) with a rewrite `/api/:path*` → `/api/index`.
+- **Relatives endpoint.** `POST /api/people/:id/relatives` adds a new person or links an existing one in one transaction (father, mother, sibling, partner, child), so a failed second step can never leave an orphan.
+- **Undo** is a per-session stack of the last 20 edits (person data, custom fields, marriage dates, links, positions, creating a person). Deleting a person is confirmed and not undoable. Undo closures are built client-side and read the freshest cached version when they run; edits are queued so they never conflict with themselves.
+- **Export** JSON comes from `GET /api/export` (full data and photo metadata, no files). SVG is built client-side by a pure function that escapes all text.

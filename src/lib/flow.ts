@@ -44,6 +44,7 @@ export function buildFlow(people: Person[], unions: Union[], selectedId: string 
     type: 'person',
     position: { x: p.x, y: p.y },
     selected: p.id === selectedId,
+    draggable: p.id === selectedId,
     data: { person: p, dim: !!kin && !kin.has(p.id), selected: p.id === selectedId },
   }))
   const edges: FlowEdge[] = []

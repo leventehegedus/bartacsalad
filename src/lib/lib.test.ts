@@ -144,3 +144,48 @@ describe('buildFlow', () => {
     expect(nodes.find((n) => n.id === 'a')?.data).toMatchObject({ dim: false })
   })
 })
+
+import { treeToSvg } from './svg.js'
+import { UndoStack } from './history.js'
+import { relativePosition } from './placement.js'
+
+describe('UndoStack', () => {
+  it('keeps only the last 20', () => {
+    const s = new UndoStack<number>(20)
+    for (let i = 0; i < 25; i++) s.push(i)
+    expect(s.size).toBe(20)
+    expect(s.pop()).toBe(24)
+    for (let i = 0; i < 19; i++) s.pop()
+    expect(s.pop()).toBeUndefined()
+  })
+})
+
+describe('treeToSvg', () => {
+  it('escapes user text', () => {
+    const p = {
+      id: 'a',
+      name: '<script>"&',
+      sex: 'm' as const,
+      birthDate: '',
+      birthPlace: '',
+      deathDate: '',
+      deathPlace: '',
+      occupation: '',
+      note: '',
+      x: 0,
+      y: 0,
+      profilePhotoId: null,
+      version: 1,
+    }
+    const svg = treeToSvg([p], [])
+    expect(svg).not.toContain('<script>')
+    expect(svg).toContain('&lt;script&gt;&quot;&amp;')
+  })
+})
+
+describe('relativePosition', () => {
+  it('puts parents above and children below', () => {
+    expect(relativePosition('father', { x: 0, y: 0 }, []).y).toBeLessThan(0)
+    expect(relativePosition('child', { x: 0, y: 0 }, []).y).toBeGreaterThan(0)
+  })
+})

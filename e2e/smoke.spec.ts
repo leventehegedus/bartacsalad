@@ -18,7 +18,7 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('link', { name: 'https://example.org/julia' })).toBeVisible()
   await panel.getByRole('tab', { name: 'Kapcsolatok' }).click()
-  await expect(panel.getByRole('button', { name: /Minta Péter/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /^Minta Péter/ })).toBeVisible()
 
   await page.getByRole('button', { name: 'Kilépés' }).click()
   await expect(page.getByRole('button', { name: 'Belépés' })).toBeVisible()

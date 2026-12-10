@@ -33,6 +33,24 @@ export const unionCreateInput = z.object({
   dateText: str(200).default(''),
 })
 export const unionPatchInput = z.object({ dateText: str(200), version: z.int() })
+export const relativeType = z.enum(['father', 'mother', 'sibling', 'partner', 'child'])
+/** Add a new person (`person`, optional) or link an existing one (`existingId`) as a relative of the anchor. */
+export const relativeInput = z
+  .object({
+    type: relativeType,
+    unionId: z.string().optional(),
+    existingId: z.string().optional(),
+    person: personCreateInput.optional(),
+  })
+  .refine((v) => !(v.existingId && v.person), 'give either existingId or person')
+export const relativeResult = z.object({
+  personId: z.string(),
+  unionId: z.string(),
+  createdPerson: z.boolean(),
+  createdUnion: z.boolean(),
+})
+export type RelativeType = z.infer<typeof relativeType>
+export type RelativeResult = z.infer<typeof relativeResult>
 export const personRefInput = z.object({ personId: z.string().min(1) })
 
 export const photoRegisterInput = z.object({
@@ -109,6 +127,7 @@ export type ApiErrorCode =
   | 'conflict'
   | 'invalid'
   | 'rate_limited'
+  | 'no_parents'
   | 'self'
   | 'cycle'
   | 'third_parent'

@@ -7,6 +7,7 @@ import {
   personCreateInput,
   personPatchInput,
   personRefInput,
+  relativeInput,
   unionCreateInput,
   unionPatchInput,
 } from '../shared/schemas.js'
@@ -108,6 +109,15 @@ export function createApp({ db, config, blob = vercelBlob }: AppDeps) {
     const paths = await repo.deletePerson(db, c.req.param('id'))
     await blob.del(paths).catch((e) => console.error('blob cleanup failed', e))
     return c.json({ ok: true })
+  })
+
+  app.post('/people/:id/relatives', async (c) =>
+    c.json(await repo.addRelative(db, c.req.param('id'), await body(c, relativeInput)), 201),
+  )
+
+  app.get('/export', async (c) => {
+    c.header('content-disposition', 'attachment; filename="barta-csaladfa.json"')
+    return c.json({ exportedAt: new Date().toISOString(), ...(await repo.getTree(db)) })
   })
 
   app.post('/unions', async (c) =>
