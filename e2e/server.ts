@@ -24,5 +24,5 @@ outer.put('/api/__test/blob', async (c) => {
   return c.json({ pathname: path })
 })
 outer.route('/', createApp({ db, config, blob: mem.store }))
-serve({ fetch: outer.fetch, port: 3000 })
-console.log('e2e API on :3000')
+serve({ fetch: outer.fetch, port: 3099 }) // not 3000, so a running `pnpm dev:api` (real database) is never reused
+console.log('e2e API on :3099')

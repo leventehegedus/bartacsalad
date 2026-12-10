@@ -55,5 +55,5 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
 
   await page.getByRole('button', { name: 'Kilépés' }).click()
   await expect(page.getByRole('button', { name: 'Belépés' })).toBeVisible()
-  expect((await request.get('http://localhost:3000/api/tree')).status()).toBe(401)
+  expect((await request.get('http://localhost:3099/api/tree')).status()).toBe(401)
 })

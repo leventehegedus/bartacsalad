@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "local": "tsx scripts/local.ts",
     "dev:api": "tsx watch --env-file-if-exists=.env.local server/dev.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

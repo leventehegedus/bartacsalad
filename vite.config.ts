@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: `http://localhost:${process.env.API_PORT ?? 3000}`,
         // The API compares Origin with the public host; the proxy would otherwise present :3000.
         configure: (proxy) =>
           proxy.on('proxyReq', (req, incoming) =>

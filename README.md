@@ -8,12 +8,12 @@ Stack: React + Vite + Tailwind v4 + shadcn/ui (Radix), `@xyflow/react`, Hono on 
 
 ```sh
 pnpm install
-cp .env.example .env.local        # set DATABASE_URL to any local/Neon Postgres, and SESSION_SECRET
-pnpm db:migrate
-pnpm db:seed                       # optional: reads seed/family.json (git-ignored)
-pnpm dev:api                       # API on :3000
-pnpm dev                           # web on :5173, proxies /api
+pnpm local                         # http://localhost:5180, login barta / barta
 ```
+
+`pnpm local` needs no cloud service and no `.env.local`. The database is PGlite in `.data/db` and photos are files in `.data/blobs` (both git-ignored). On first start it is filled from `seed/family.json` if that file exists, else from the invented test family. Delete `.data/` to start over. It uses ports 5180 and 3001, so it can run next to the e2e servers.
+
+`pnpm dev:api` + `pnpm dev` (ports 3000 and 5173) run against the database in `DATABASE_URL` instead. A `.env.local` pulled from Vercel points at the shared Neon database, which is the production data.
 
 Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e` (Playwright uses an in-memory database and Blob store; run `pnpm exec playwright install chromium` once). Performance check: `E2E_BIG=1 pnpm test:e2e e2e/perf.spec.ts`.
 

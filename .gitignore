@@ -28,6 +28,7 @@ dist-ssr
 .env.*
 !.env.example
 seed/
+.data/
 .vercel
 test-results
 playwright-report
