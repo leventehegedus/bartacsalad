@@ -11,7 +11,7 @@ import { useLogout } from '@/features/auth/useSession'
 import { PersonPanel } from '@/features/person-panel/PersonPanel'
 import { SearchBox } from '@/features/search/SearchBox'
 import { api } from '@/lib/api'
-import { bloodLine, restrictTree } from '@/lib/lineage'
+import { familyLine, restrictTree } from '@/lib/lineage'
 import { TimelineView } from '@/features/timeline/TimelineView'
 import { TreeCanvas } from './TreeCanvas'
 
@@ -30,11 +30,11 @@ function TreeView() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusTick, setFocusTick] = useState(0)
   const [view, setView] = useState<'tree' | 'timeline'>('tree')
-  // "Only this person's family line": self, ancestors and descendants, in both views.
+  // "Only this person's family": self, ancestors, descendants, siblings and their partners, in both views.
   const [lineOf, setLineOf] = useState<string | null>(null)
   const lineOwner = tree.data?.people.find((p) => p.id === lineOf)
   const line = useMemo(
-    () => (tree.data && lineOwner ? bloodLine(tree.data.unions, lineOwner.id) : null),
+    () => (tree.data && lineOwner ? familyLine(tree.data.unions, lineOwner.id) : null),
     [tree.data, lineOwner],
   )
   const shown = useMemo(

@@ -1,9 +1,16 @@
 import type { Tree } from '../../shared/schemas.js'
-import { ancestorsOf, descendantsOf, type UnionLinks } from './graph.js'
+import { ancestorsOf, descendantsOf, parentsOf, type UnionLinks } from './graph.js'
 
-/** The person, every ancestor and every descendant: blood relatives straight up and down. */
-export function bloodLine(unions: UnionLinks[], id: string): Set<string> {
-  return new Set([id, ...ancestorsOf(unions, [id]), ...descendantsOf(unions, [id])])
+/**
+ * One person's family: self, every ancestor and descendant, siblings (half-siblings too), and the
+ * partners of all of these. A partner's own parents, and children from other unions, stay out.
+ */
+export function familyLine(unions: UnionLinks[], id: string): Set<string> {
+  const shown = new Set([id, ...ancestorsOf(unions, [id]), ...descendantsOf(unions, [id])])
+  const parents = new Set(parentsOf(unions, id))
+  for (const u of unions) if (u.partners.some((p) => parents.has(p))) u.children.forEach((c) => shown.add(c))
+  const partners = unions.filter((u) => u.partners.some((p) => shown.has(p))).flatMap((u) => u.partners)
+  return new Set([...shown, ...partners])
 }
 
 /**

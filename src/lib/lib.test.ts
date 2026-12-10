@@ -284,20 +284,38 @@ describe('timelineGroups', () => {
 })
 
 import type { Tree } from '../../shared/schemas.js'
-import { bloodLine, restrictTree } from './lineage.js'
+import { familyLine, restrictTree } from './lineage.js'
 
-describe('bloodLine', () => {
-  // nagyapa+nagyanya -> apa (+anya) -> en, testver ; en (+par) -> gyerek
+describe('familyLine', () => {
+  // nagyapa+nagyanya -> apa (+anya) -> en, testver ; apa+mostoha -> feltestver ; en (+par) -> gyerek
+  // par's parents (apos+anyos) and par's child from another union (mostohagyerek) stay out
   const unions = [
     u('u1', ['nagyapa', 'nagyanya'], ['apa', 'nagybacsi']),
     u('u2', ['apa', 'anya'], ['en', 'testver']),
     u('u3', ['en', 'par'], ['gyerek']),
     u('u4', ['nagybacsi'], ['unokatestver']),
-    u('u5', ['testver', 'sogor'], []),
+    u('u5', ['testver', 'sogor'], ['unokaocs']),
+    u('u6', ['apa', 'mostoha'], ['feltestver']),
+    u('u7', ['apos', 'anyos'], ['par']),
+    u('u8', ['par', 'elozo'], ['mostohagyerek']),
+    u('u9', ['gyerek', 'meny'], []),
   ]
-  it('keeps self, ancestors and descendants only', () => {
-    expect([...bloodLine(unions, 'en')].sort()).toEqual(
-      ['anya', 'apa', 'en', 'gyerek', 'nagyanya', 'nagyapa'].sort(),
+  it('keeps self, ancestors, descendants, siblings and the partners of all of them', () => {
+    expect([...familyLine(unions, 'en')].sort()).toEqual(
+      [
+        'nagyapa',
+        'nagyanya',
+        'apa',
+        'anya',
+        'mostoha',
+        'en',
+        'par',
+        'gyerek',
+        'meny',
+        'testver',
+        'sogor',
+        'feltestver',
+      ].sort(),
     )
   })
   it('cuts the tree to the line, keeping drawable unions', () => {
@@ -318,7 +336,7 @@ describe('bloodLine', () => {
       people,
       unions: unions.map((x) => ({ ...x, dateText: '', version: 1 })),
     } as unknown as Tree
-    const cut = restrictTree(tree, bloodLine(unions, 'en'))
+    const cut = restrictTree(tree, new Set(['nagyapa', 'nagyanya', 'apa', 'anya', 'en', 'gyerek']))
     expect(cut.people.map((p) => p.id)).toHaveLength(6)
     expect(cut.unions.map((x) => [x.id, x.partners, x.children])).toEqual([
       ['u1', ['nagyapa', 'nagyanya'], ['apa']],

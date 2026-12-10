@@ -29,7 +29,7 @@ export const hu = {
   },
   lineage: {
     show: 'Családfája',
-    showTitle: 'Csak a vér szerinti felmenők és leszármazottak mutatása',
+    showTitle: 'Csak a felmenők, leszármazottak, testvérek és házastársaik mutatása',
     label: 'Családfája:',
     people: 'fő',
     clear: 'Mindenki mutatása',
