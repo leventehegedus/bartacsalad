@@ -53,6 +53,20 @@ describe('link validation', () => {
     expect(validateNewUnion(tree, ['x', 'y'], ['z'])).toBeNull()
     expect(validateNewUnion(tree, ['x', 'y', 'z'], [])).toBe('third_parent')
   })
+  it('refuses the same couple twice', () => {
+    expect(validateNewUnion(tree, ['b', 'a'], [])).toBe('duplicate')
+    expect(validateAddPartner([...tree, u('u3', ['a'], ['z'])], 'u3', 'b')).toBe('duplicate')
+  })
+  it('refuses a parent or descendant as partner', () => {
+    expect(validateNewUnion(tree, ['a', 'e'], [])).toBe('kin')
+    expect(validateAddPartner([...tree, u('u3', ['e'])], 'u3', 'b')).toBe('kin')
+    // making c's partner d also c's child
+    expect(validateAddChild([u('u1', ['c', 'd']), u('u2', ['c'])], 'u2', 'd')).toBe('kin')
+  })
+  it('does not block edits because of problems already in the data', () => {
+    const bad = [...tree, u('u3', ['a', 'b'])]
+    expect(validateAddChild(bad, 'u3', 'z')).toBeNull()
+  })
 })
 
 describe('findFreeSlot', () => {

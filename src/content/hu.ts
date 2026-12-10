@@ -51,6 +51,7 @@ export const hu = {
       second_parent_union: 'Ennek a személynek már van szülői kapcsolata',
       no_parents: 'Előbb adj meg szülőt',
       duplicate: 'Ez a kapcsolat már létezik',
+      kin: 'Szülő és leszármazott nem lehetnek egymás párjai',
       self: 'Valaki nem lehet saját maga rokona',
     },
   },

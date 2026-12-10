@@ -284,6 +284,7 @@ export async function addRelative(db: Db, anchorId: string, input: z.infer<typeo
     const parentUnion = links.find((u) => u.children.includes(anchorId))
     let unionId: string
     let createdUnion = false
+    let mergedFrom: { partners: string[]; children: string[]; dateText: string } | undefined
     const newUnion = async (partners: string[], children: string[]) => {
       const err = validateNewUnion(links, partners, children)
       if (err) throw linkError(err)
@@ -325,13 +326,41 @@ export async function addRelative(db: Db, anchorId: string, input: z.infer<typeo
       if (err) throw linkError(err)
       await tx.insert(unionChild).values({ unionId: parentUnion.id, personId })
       unionId = parentUnion.id
+    } else if (
+      parentUnion &&
+      parentUnion.partners.length === 1 &&
+      links.some(
+        (u) =>
+          u.partners.length === 2 &&
+          u.partners.includes(personId) &&
+          u.partners.includes(parentUnion.partners[0]!),
+      )
+    ) {
+      // The new parent already forms a couple with the existing one: move the children into that
+      // couple instead of creating the same couple twice.
+      const lone = parentUnion
+      const couple = links.find(
+        (u) =>
+          u.partners.length === 2 && u.partners.includes(personId) && u.partners.includes(lone.partners[0]!),
+      )!
+      const rest = links.filter((u) => u.id !== lone.id)
+      for (const c of lone.children) {
+        const err = validateAddChild(rest, couple.id, c)
+        if (err) throw linkError(err)
+        couple.children.push(c)
+      }
+      const [old] = await tx.select({ dateText: union.dateText }).from(union).where(eq(union.id, lone.id))
+      await tx.update(unionChild).set({ unionId: couple.id }).where(eq(unionChild.unionId, lone.id))
+      await tx.delete(union).where(eq(union.id, lone.id))
+      mergedFrom = { partners: lone.partners, children: lone.children, dateText: old?.dateText ?? '' }
+      unionId = couple.id
     } else if (parentUnion) {
       const err = validateAddPartner(links, parentUnion.id, personId)
       if (err) throw linkError(err)
       await tx.insert(unionPartner).values({ unionId: parentUnion.id, personId })
       unionId = parentUnion.id
     } else await newUnion([personId], [anchorId])
-    return { personId, unionId: unionId!, createdPerson, createdUnion }
+    return { personId, unionId: unionId!, createdPerson, createdUnion, mergedFrom }
   })
 }
 

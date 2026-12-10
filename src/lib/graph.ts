@@ -3,7 +3,7 @@
 
 export type UnionLinks = { id: string; partners: string[]; children: string[] }
 
-export type LinkError = 'self' | 'cycle' | 'third_parent' | 'second_parent_union' | 'duplicate'
+export type LinkError = 'self' | 'cycle' | 'third_parent' | 'second_parent_union' | 'duplicate' | 'kin'
 
 export function parentsOf(unions: UnionLinks[], personId: string): string[] {
   return unions.find((u) => u.children.includes(personId))?.partners ?? []
@@ -34,6 +34,31 @@ export function descendantsOf(unions: UnionLinks[], ids: string[]): Set<string> 
   return walk(ids.flatMap(kids), kids)
 }
 
+/** Couples that appear twice, and couples where one partner descends from the other. */
+function problems(unions: UnionLinks[]): Map<string, LinkError> {
+  const out = new Map<string, LinkError>()
+  const seen = new Set<string>()
+  for (const u of unions) {
+    if (u.partners.length !== 2) continue
+    const [a, b] = [...u.partners].sort() as [string, string]
+    const key = `${a}\0${b}`
+    if (seen.has(key)) out.set(`dup:${key}`, 'duplicate')
+    seen.add(key)
+    if (ancestorsOf(unions, [a]).has(b) || ancestorsOf(unions, [b]).has(a)) out.set(`kin:${key}`, 'kin')
+  }
+  return out
+}
+
+/** Only problems the change introduces count, so bad imported data never blocks unrelated edits. */
+function introduced(before: UnionLinks[], after: UnionLinks[]): LinkError | null {
+  const old = problems(before)
+  for (const [key, err] of problems(after)) if (!old.has(key)) return err
+  return null
+}
+
+const withUnion = (unions: UnionLinks[], id: string, change: (u: UnionLinks) => UnionLinks) =>
+  unions.map((u) => (u.id === id ? change(u) : u))
+
 export function validateAddChild(unions: UnionLinks[], unionId: string, childId: string): LinkError | null {
   const u = unions.find((x) => x.id === unionId)
   if (!u) return null
@@ -42,7 +67,10 @@ export function validateAddChild(unions: UnionLinks[], unionId: string, childId:
   if (unions.some((x) => x.children.includes(childId))) return 'second_parent_union'
   const lineage = ancestorsOf(unions, u.partners)
   if (lineage.has(childId)) return 'cycle'
-  return null
+  return introduced(
+    unions,
+    withUnion(unions, unionId, (x) => ({ ...x, children: [...x.children, childId] })),
+  )
 }
 
 export function validateAddPartner(
@@ -56,7 +84,10 @@ export function validateAddPartner(
   if (u.children.includes(personId)) return 'self'
   if (u.partners.length >= 2) return 'third_parent'
   if (descendantsOf(unions, u.children).has(personId)) return 'cycle'
-  return null
+  return introduced(
+    unions,
+    withUnion(unions, unionId, (x) => ({ ...x, partners: [...x.partners, personId] })),
+  )
 }
 
 /** Checks a brand-new union (partners and initial children) against the existing graph. */

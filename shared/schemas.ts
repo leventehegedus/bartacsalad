@@ -48,6 +48,10 @@ export const relativeResult = z.object({
   unionId: z.string(),
   createdPerson: z.boolean(),
   createdUnion: z.boolean(),
+  /** Set when a single-parent union was folded into an existing couple; undo restores it. */
+  mergedFrom: z
+    .object({ partners: z.array(z.string()), children: z.array(z.string()), dateText: z.string() })
+    .optional(),
 })
 export type RelativeType = z.infer<typeof relativeType>
 export type RelativeResult = z.infer<typeof relativeResult>
@@ -144,3 +148,4 @@ export type ApiErrorCode =
   | 'third_parent'
   | 'second_parent_union'
   | 'duplicate'
+  | 'kin'

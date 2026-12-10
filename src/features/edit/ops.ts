@@ -75,7 +75,11 @@ export function createOps(qc: QueryClient) {
   ): Promise<{ result: z.infer<typeof relativeResult>; undo: Undo }> => {
     const result = await api('POST', `/people/${anchorId}/relatives`, relativeResult, input)
     const undo: Undo = async () => {
-      if (result.createdPerson)
+      const m = result.mergedFrom
+      if (m) {
+        for (const c of m.children) await api('DELETE', `/unions/${result.unionId}/children/${c}`, any)
+        await api('POST', '/unions', any, m)
+      } else if (result.createdPerson)
         await deletePersonOnly(result.personId) // removes its links; empty unions go with it
       else if (result.createdUnion) await api('DELETE', `/unions/${result.unionId}`, any)
       else if (input.type === 'child' || input.type === 'sibling')

@@ -172,7 +172,13 @@ describe('relatives', () => {
     const add = (id: string, body: object) => t.call('POST', `/people/${id}/relatives`, body)
     return { ...t, me, add }
   }
-  type Rel = { personId: string; unionId: string; createdPerson: boolean; createdUnion: boolean }
+  type Rel = {
+    personId: string
+    unionId: string
+    createdPerson: boolean
+    createdUnion: boolean
+    mergedFrom?: unknown
+  }
   it('adds father, mother, sibling, partner and child', async () => {
     const { me, add, call } = await setup()
     const f = await json<Rel>(await add(me, { type: 'father' }))
@@ -200,6 +206,32 @@ describe('relatives', () => {
     expect((await add(other, { type: 'child', existingId: me })).status).toBe(422) // cycle
     expect((await add(me, { type: 'partner', existingId: me })).status).toBe(422) // self
     expect((await add(me, { type: 'partner', person: {}, existingId: other })).status).toBe(400)
+  })
+  it("adding the second parent who is already the first parent's partner reuses that couple; undo data returned", async () => {
+    const { me, add, call } = await setup()
+    const mom = (await json<Rel>(await add(me, { type: 'mother' }))).personId
+    const spouse = (await json<Person>(await call('POST', '/people', { name: 'Férj' }))).id
+    await json<{ id: string }>(
+      await call('POST', '/unions', { partners: [mom, spouse], children: [], dateText: '1960' }),
+    )
+    const couple = (await json<Tree>(await call('GET', '/tree'))).unions.find((u) => u.partners.length === 2)!
+    const r = await json<Rel>(await add(me, { type: 'father', existingId: spouse }))
+    expect(r.unionId).toBe(couple.id)
+    expect(r.mergedFrom).toEqual({ partners: [mom], children: [me], dateText: '' })
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    const pairs = tree.unions.filter((u) => u.partners.includes(mom) && u.partners.includes(spouse))
+    expect(pairs).toHaveLength(1)
+    expect(pairs[0]!.children).toEqual([me])
+    expect(tree.unions.filter((u) => u.partners.includes(mom))).toHaveLength(1)
+    // a second marriage of the same couple is refused, and so is marrying one's own parent
+    expect(
+      await json<{ error: string }>(
+        await call('POST', '/unions', { partners: [mom, spouse], children: [], dateText: '' }),
+      ),
+    ).toMatchObject({ error: 'duplicate' })
+    expect(await json<{ error: string }>(await add(me, { type: 'partner', existingId: mom }))).toMatchObject({
+      error: 'kin',
+    })
   })
   it('exports everything', async () => {
     const { call, me } = await setup()

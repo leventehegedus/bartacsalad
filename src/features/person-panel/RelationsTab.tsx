@@ -48,7 +48,7 @@ export function RelationsTab({
         type,
         existingId,
         person,
-        unionId: (type === 'child' || type === 'partner') && needsUnion ? chosenUnion : undefined,
+        unionId: type === 'child' && needsUnion ? chosenUnion : undefined, // a partner gets a new union
       })
       return { result: r.result, undo: r.undo }
     })
