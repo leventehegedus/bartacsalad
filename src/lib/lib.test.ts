@@ -235,25 +235,50 @@ describe('photo helpers', () => {
   })
 })
 
-import { timelineGroups } from './timeline.js'
+import { estimateBirthYears, timelineGroups } from './timeline.js'
 
 describe('timelineGroups', () => {
+  const p = (name: string, birthDate: string, deathDate = '') => ({ id: name, name, birthDate, deathDate })
   it('orders by birth date, groups by decade, unknown births last', () => {
-    const p = (name: string, birthDate: string) => ({ name, birthDate })
-    const groups = timelineGroups([
-      p('Cecil', ''),
-      p('Dóra', '1968.05.14'),
-      p('Ábel', '1968'),
-      p('Edit', '197?.??.??'),
-      p('Béla', '1943.12.01'),
-      p('Anna', 'ismeretlen'),
-      p('Feri', '1968.01.30 - 1970'),
-    ])
-    expect(groups.map((g) => [g.decade, g.people.map((x) => x.name)])).toEqual([
+    const groups = timelineGroups(
+      [
+        p('Cecil', ''),
+        p('Dóra', '1968.05.14'),
+        p('Ábel', '1968'),
+        p('Edit', '197?.??.??'),
+        p('Béla', '1943.12.01'),
+        p('Anna', 'ismeretlen'),
+        p('Feri', '1968.01.30 - 1970'),
+      ],
+      [],
+    )
+    expect(groups.map((g) => [g.decade, g.people.map((x) => x.person.name)])).toEqual([
       [1940, ['Béla']],
       [1960, ['Ábel', 'Feri', 'Dóra']],
       [1970, ['Edit']],
       [null, ['Anna', 'Cecil']],
     ])
+  })
+  it('estimates missing birth years from relatives, nearest known relatives first', () => {
+    const people = [
+      p('apa', '1900'),
+      p('anya', ''),
+      p('fiu', ''),
+      p('lany', '1930'),
+      p('unoka', ''),
+      p('magany', ''),
+      p('halott', '', '1950'),
+    ]
+    const unions = [u('u1', ['apa', 'anya'], ['fiu', 'lany']), u('u2', ['fiu'], ['unoka'])]
+    const est = estimateBirthYears(people, unions)
+    expect(est.get('anya')).toBe(1901) // partner 1900, child 1930 - 28 = 1902
+    expect(est.get('fiu')).toBe(1929) // parent 1900 + 28, sibling 1930
+    expect(est.get('unoka')).toBe(1957) // only through the estimated parent
+    expect(est.get('magany')).toBeUndefined()
+    expect(est.get('halott')).toBe(1880)
+    expect(est.has('apa')).toBe(false)
+    const groups = timelineGroups(people, unions)
+    expect(groups.find((g) => g.decade === 1920)?.people).toEqual([{ person: people[2], estimated: true }])
+    expect(groups.at(-1)).toEqual({ decade: null, people: [{ person: people[5], estimated: false }] })
   })
 })

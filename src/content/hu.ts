@@ -32,6 +32,9 @@ export const hu = {
     title: 'Idővonal, születési sorrendben',
     unknown: 'Ismeretlen születési idő',
     noBirth: 'nincs adat',
+    estimated: 'becslés',
+    estimatedTitle:
+      'Nincs születési dátum. Az évtized becslés a szülők, gyerekek, testvérek és párok születési éve alapján.',
     born: 'Született:',
     died: 'Meghalt:',
   },

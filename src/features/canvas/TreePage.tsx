@@ -129,7 +129,12 @@ function TreeView() {
                 onNewPerson={pick}
               />
             ) : (
-              <TimelineView people={tree.data.people} selectedId={selectedId} onSelect={setSelectedId} />
+              <TimelineView
+                people={tree.data.people}
+                unions={tree.data.unions}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
             )}
             {selectedId && (
               <PersonPanel
