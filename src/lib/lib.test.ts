@@ -300,23 +300,14 @@ describe('familyLine', () => {
     u('u8', ['par', 'elozo'], ['mostohagyerek']),
     u('u9', ['gyerek', 'meny'], []),
   ]
-  it('keeps self, ancestors, descendants, siblings and the partners of all of them', () => {
+  it("keeps line, siblings with descendants, ancestors' siblings, and partners of all", () => {
     expect([...familyLine(unions, 'en')].sort()).toEqual(
       [
-        'nagyapa',
-        'nagyanya',
-        'apa',
-        'anya',
-        'mostoha',
-        'en',
-        'par',
-        'gyerek',
-        'meny',
-        'testver',
-        'sogor',
-        'feltestver',
+        ...['nagyapa', 'nagyanya', 'apa', 'anya', 'mostoha', 'en', 'par', 'gyerek', 'meny'],
+        ...['testver', 'sogor', 'unokaocs', 'feltestver', 'nagybacsi'],
       ].sort(),
     )
+    // not: unokatestver (cousin), apos/anyos (partner's parents), mostohagyerek (partner's other child)
   })
   it('cuts the tree to the line, keeping drawable unions', () => {
     const people = [

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-test("one person's family in tree and timeline: line, siblings and partners", async ({ page }) => {
+test("one person's family in tree and timeline: line, siblings, aunts/uncles and partners", async ({
+  page,
+}) => {
   await page.goto('/')
   await page.getByLabel('Felhasználónév').fill('tester')
   await page.getByLabel('Jelszó').fill('secret-pw')
@@ -18,16 +20,14 @@ test("one person's family in tree and timeline: line, siblings and partners", as
   for (const name of peter) await expect(cards.filter({ hasText: name })).toHaveCount(1)
   await page.getByRole('button', { name: 'Mindenki mutatása' }).click()
 
-  // Éva: her uncle Zoltán is neither in her line nor her sibling
+  // Éva: her uncle Zoltán is in, as an ancestor's sibling
   await showFamily('Minta Éva')
-  await expect(page.getByText('5 fő')).toBeVisible()
-  await expect(cards.filter({ hasText: 'Minta Zoltán' })).toHaveCount(0)
+  await expect(page.getByText('6 fő')).toBeVisible()
+  await expect(cards.filter({ hasText: 'Minta Zoltán' })).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Idővonal' }).click()
   const rows = page.getByRole('region', { name: /Idővonal/ }).locator('li')
-  await expect(rows).toHaveCount(5)
-  await expect(rows.filter({ hasText: 'Minta Zoltán' })).toHaveCount(0)
-
+  await expect(rows).toHaveCount(6)
   await page.getByRole('button', { name: 'Mindenki mutatása' }).click()
-  await expect(rows.filter({ hasText: 'Minta Zoltán' })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Mindenki mutatása' })).toHaveCount(0)
 })

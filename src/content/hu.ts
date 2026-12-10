@@ -29,7 +29,8 @@ export const hu = {
   },
   lineage: {
     show: 'Családfája',
-    showTitle: 'Csak a felmenők, leszármazottak, testvérek és házastársaik mutatása',
+    showTitle:
+      'Felmenők, leszármazottak, testvérek és leszármazottaik, nagybácsik, nagynénik és a házastársaik',
     label: 'Családfája:',
     people: 'fő',
     clear: 'Mindenki mutatása',
