@@ -19,6 +19,13 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
   await expect(panel.getByRole('link', { name: 'https://example.org/julia' })).toBeVisible()
   await panel.getByRole('tab', { name: 'Kapcsolatok' }).click()
   await expect(panel.getByRole('button', { name: /^Minta Péter/ })).toBeVisible()
+  // unlinking asks first; cancel keeps the link
+  await panel.getByRole('button', { name: 'Kapcsolat megszüntetése: Minta Péter' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Biztosan megszünteted a kapcsolatot?' })
+  await expect(confirm).toContainText('Példa Julianna – Minta Péter (gyerekek)')
+  await confirm.getByRole('button', { name: 'Mégse' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(panel.getByRole('button', { name: /^Minta Péter/ })).toBeVisible()
 
   // keyboard: focus a card and open it with Enter
   await page.locator('.react-flow__node-person', { hasText: 'Minta Gyula' }).focus()

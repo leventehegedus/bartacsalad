@@ -94,6 +94,8 @@ export const hu = {
     linkAs: 'Mint',
     withPartner: 'Melyik párral?',
     unlink: 'Kapcsolat megszüntetése',
+    unlinkTitle: 'Biztosan megszünteted a kapcsolatot?',
+    unlinkBody: 'A személyek megmaradnak, csak a köztük lévő kapcsolat szűnik meg.',
     deletePerson: 'Személy törlése',
     deleteTitle: 'Biztosan törlöd?',
     deleteBody: 'A személy, a kapcsolatai, adatai és képei véglegesen törlődnek.',

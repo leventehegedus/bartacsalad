@@ -29,6 +29,7 @@ export function RelationsTab({
 }) {
   const { run, ops } = useEdit()
   const [confirming, setConfirming] = useState(false)
+  const [pendingUnlink, setPendingUnlink] = useState<{ text: string; go: () => void } | null>(null)
   const [linkType, setLinkType] = useState<RelativeType>('partner')
   const [unionId, setUnionId] = useState('')
   const byId = new Map(tree.people.map((p) => [p.id, p]))
@@ -54,7 +55,7 @@ export function RelationsTab({
     if (out) onSelect(out.personId)
   }
 
-  const chip = (id: string, unlink?: () => void) => {
+  const chip = (id: string, unlink?: (otherName: string) => void) => {
     const o = byId.get(id)
     if (!o) return null
     return (
@@ -74,7 +75,7 @@ export function RelationsTab({
             className="rounded-l-none border-l-0"
             aria-label={`${hu.panel.unlink}: ${o.name}`}
             title={hu.panel.unlink}
-            onClick={unlink}
+            onClick={() => unlink(o.name)}
           >
             ×
           </Button>
@@ -89,30 +90,38 @@ export function RelationsTab({
         <div className="flex flex-wrap gap-1.5">{items}</div>
       </section>
     )
-  const unlink = (uid: string, pid: string, role: 'partner' | 'child') => () =>
-    void run(() => ops.unlink(uid, pid, role))
+  const unlink =
+    (uid: string, pid: string, role: 'partner' | 'child', title: string) => (otherName: string) =>
+      setPendingUnlink({
+        text: `${me.name} – ${otherName} (${title.toLowerCase()})`,
+        go: () => void run(() => ops.unlink(uid, pid, role)),
+      })
 
   return (
     <div className="flex flex-col gap-4">
       {group(
         hu.panel.parents,
-        (parentUnion?.partners ?? []).map((id) => chip(id, unlink(parentUnion!.id, id, 'partner'))),
+        (parentUnion?.partners ?? []).map((id) =>
+          chip(id, unlink(parentUnion!.id, id, 'partner', hu.panel.parents)),
+        ),
       )}
       {group(
         hu.panel.siblings,
         (parentUnion?.children ?? [])
           .filter((c) => c !== personId)
-          .map((id) => chip(id, unlink(parentUnion!.id, id, 'child'))),
+          .map((id) => chip(id, unlink(parentUnion!.id, id, 'child', hu.panel.siblings))),
       )}
       {group(
         hu.panel.partners,
         mine.flatMap((u) =>
-          u.partners.filter((p) => p !== personId).map((id) => chip(id, unlink(u.id, id, 'partner'))),
+          u.partners
+            .filter((p) => p !== personId)
+            .map((id) => chip(id, unlink(u.id, id, 'partner', hu.panel.partners))),
         ),
       )}
       {group(
         hu.panel.children,
-        mine.flatMap((u) => u.children.map((id) => chip(id, unlink(u.id, id, 'child')))),
+        mine.flatMap((u) => u.children.map((id) => chip(id, unlink(u.id, id, 'child', hu.panel.children)))),
       )}
 
       <section className="flex flex-col gap-2">
@@ -172,6 +181,28 @@ export function RelationsTab({
       <Button variant="destructive" size="sm" className="self-start" onClick={() => setConfirming(true)}>
         {hu.panel.deletePerson}
       </Button>
+      <Dialog open={pendingUnlink !== null} onOpenChange={(open) => !open && setPendingUnlink(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{hu.panel.unlinkTitle}</DialogTitle>
+            <DialogDescription>{`${pendingUnlink?.text ?? ''}. ${hu.panel.unlinkBody}`}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingUnlink(null)}>
+              {hu.panel.cancel}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                pendingUnlink?.go()
+                setPendingUnlink(null)
+              }}
+            >
+              {hu.panel.unlink}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
