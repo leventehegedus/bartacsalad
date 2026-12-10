@@ -85,7 +85,7 @@ export function RelationsTab({
   const group = (title: string, items: React.ReactNode[]) =>
     items.some(Boolean) && (
       <section>
-        <h3 className="text-muted-foreground mb-1 text-xs font-medium uppercase">{title}</h3>
+        <h3 className="label-mono text-muted-foreground mb-2 border-b pb-1">{title}</h3>
         <div className="flex flex-wrap gap-1.5">{items}</div>
       </section>
     )
@@ -116,13 +116,13 @@ export function RelationsTab({
       )}
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-muted-foreground text-xs font-medium uppercase">{hu.panel.addRelative}</h3>
+        <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.addRelative}</h3>
         {needsUnion && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="rel-union">{hu.panel.withPartner}</Label>
             <select
               id="rel-union"
-              className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+              className="border-input bg-background h-10 rounded-none border px-2 text-sm"
               value={chosenUnion}
               onChange={(e) => setUnionId(e.target.value)}
             >
@@ -147,12 +147,12 @@ export function RelationsTab({
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-muted-foreground text-xs font-medium uppercase">{hu.panel.linkExisting}</h3>
+        <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.linkExisting}</h3>
         <div className="flex flex-col gap-1">
           <Label htmlFor="link-type">{hu.panel.linkAs}</Label>
           <select
             id="link-type"
-            className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+            className="border-input bg-background h-10 rounded-none border px-2 text-sm"
             value={linkType}
             onChange={(e) => setLinkType(e.target.value as RelativeType)}
           >

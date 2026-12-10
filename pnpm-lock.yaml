@@ -8,10 +8,10 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/epilogue':
+      '@fontsource-variable/inter-tight':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/dm-serif-display':
+      '@fontsource/fragment-mono':
         specifier: ^5.3.1
         version: 5.3.1
       '@hono/node-server':
@@ -729,11 +729,11 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource-variable/epilogue@5.3.1':
-    resolution: {integrity: sha512-kVUh2RWAQafoVXi1lR0n75Qgxf48H2lL9SIP9GIJk1+gzluJXWTE4OBla8e6dvfSBLiNSbnCENI14gro6h+62g==}
+  '@fontsource-variable/inter-tight@5.3.1':
+    resolution: {integrity: sha512-+MF6IfFFDb20tp/oy9Cux6tGv363Li5ctAYrEuSiJHvyTDF18fWzBKRDBfCpo1XYe9qYo3KA3zjJT0q6xP5X9g==}
 
-  '@fontsource/dm-serif-display@5.3.1':
-    resolution: {integrity: sha512-+Vq8Hb+npY4D/b2kgYMCBFuaMYHM0zfZy/rAdZ032qbt/RHCuvXfEYVbyF7OgK3oq2WaO5ZPf6lnxZUahZnG0w==}
+  '@fontsource/fragment-mono@5.3.1':
+    resolution: {integrity: sha512-qTMz0MoKqmYmqAEetMdeLjVjqG82Kn8h6kEIXdhU7YWzdWuPjSatB0/JjPztmCyovPFU6+un4JRa379HV1dzdQ==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -4000,9 +4000,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/epilogue@5.3.1': {}
+  '@fontsource-variable/inter-tight@5.3.1': {}
 
-  '@fontsource/dm-serif-display@5.3.1': {}
+  '@fontsource/fragment-mono@5.3.1': {}
 
   '@hono/node-server@2.1.11(hono@5.0.0)':
     dependencies:

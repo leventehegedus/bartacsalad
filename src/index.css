@@ -1,16 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/epilogue';
-@import '@fontsource/dm-serif-display/latin-400.css';
-@import '@fontsource/dm-serif-display/latin-ext-400.css';
+@import '@fontsource-variable/inter-tight';
+@import '@fontsource/fragment-mono/latin-400.css';
+@import '@fontsource/fragment-mono/latin-ext-400.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: 'DM Serif Display', Georgia, serif;
-  --font-sans: 'Epilogue Variable', system-ui, sans-serif;
-  --font-serif: 'DM Serif Display', Georgia, serif;
+  --font-heading: 'Inter Tight Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Tight Variable', system-ui, sans-serif;
+  --font-mono: 'Fragment Mono', ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -154,70 +154,97 @@
   }
 }
 
-/* Vintage travel-poster look: cream paper, navy ink, brick-red accent. */
+/* Swiss/editorial look: ink on paper, square corners, mono labels, green accent. */
 :root {
-  --radius: 1rem;
-  --background: #f5f0e8;
-  --foreground: #1b2a4a;
-  --card: #fbf8f2;
-  --card-foreground: #1b2a4a;
-  --popover: #fbf8f2;
-  --popover-foreground: #1b2a4a;
-  --primary: #c0392b;
-  --primary-foreground: #ffffff;
-  --secondary: #e9e1d0;
-  --secondary-foreground: #1b2a4a;
-  --muted: #ebe4d4;
-  --muted-foreground: #515e7a;
-  --accent: #e9e1d0;
-  --accent-foreground: #1b2a4a;
-  --destructive: #a52a1d;
-  --border: #d9cfba;
-  --input: #cfc4ab;
-  --ring: #c0392b;
+  --radius: 0rem;
+  --background: #ffffff;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #22c55e;
+  --primary-foreground: #171717;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #171717;
+  --muted: #f2f2f2;
+  --muted-foreground: #606060;
+  --accent: #e8e8e8;
+  --accent-foreground: #171717;
+  --destructive: #c81e1e;
+  --border: rgb(23 23 23 / 0.3);
+  --input: rgb(23 23 23 / 0.35);
+  --ring: #16a34a;
+  /* green readable as text on white (AA) */
+  --brand-ink: #15803d;
 }
 .dark {
-  --background: #131c33;
-  --foreground: #f5f0e8;
-  --card: #1b2a4a;
-  --card-foreground: #f5f0e8;
-  --popover: #1b2a4a;
-  --popover-foreground: #f5f0e8;
-  --primary: #e0594a;
-  --primary-foreground: #1b0f0d;
-  --secondary: #263760;
-  --secondary-foreground: #f5f0e8;
-  --muted: #22325a;
-  --muted-foreground: #b4bdd2;
-  --accent: #263760;
-  --accent-foreground: #f5f0e8;
-  --destructive: #ff8a7a;
-  --border: #33446f;
-  --input: #3d4f7e;
-  --ring: #e0594a;
+  --background: #171717;
+  --foreground: #ffffff;
+  --card: #1f1f1f;
+  --card-foreground: #ffffff;
+  --popover: #1f1f1f;
+  --popover-foreground: #ffffff;
+  --primary: #22c55e;
+  --primary-foreground: #171717;
+  --secondary: #262626;
+  --secondary-foreground: #ffffff;
+  --muted: #262626;
+  --muted-foreground: #a3a3a3;
+  --accent: #2e2e2e;
+  --accent-foreground: #ffffff;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 0.22);
+  --input: rgb(255 255 255 / 0.3);
+  --ring: #22c55e;
+  --brand-ink: #22c55e;
 }
 h1,
-h2,
-h3 {
-  font-family: var(--font-heading);
+h2 {
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.display {
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+  text-transform: uppercase;
+}
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   font-weight: 400;
-  letter-spacing: -0.01em;
-}
-.paper-sky {
-  background:
-    radial-gradient(60rem 28rem at 15% -5%, color-mix(in srgb, #8fb2d4 45%, transparent), transparent 70%),
-    radial-gradient(50rem 24rem at 90% 0%, color-mix(in srgb, #8fb2d4 35%, transparent), transparent 70%),
-    var(--background);
-}
-.dark .paper-sky {
-  background: var(--background);
 }
 .accent-word {
+  color: var(--brand-ink);
+}
+/* "+" registration marks at the top corners, as in the reference */
+.crosshair {
+  position: relative;
+}
+.crosshair::before,
+.crosshair::after {
+  content: '+';
+  position: absolute;
+  top: -0.85rem;
   color: var(--primary);
+  font: 500 1rem/1 var(--font-mono);
+  pointer-events: none;
+}
+.crosshair::before {
+  left: -0.6rem;
+}
+.crosshair::after {
+  right: -0.6rem;
 }
 .react-flow {
   --xy-background-color: var(--background);
-  --xy-background-pattern-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --xy-background-pattern-color: rgb(23 23 23 / 0.18);
+}
+.dark .react-flow {
+  --xy-background-pattern-color: rgb(255 255 255 / 0.15);
 }
 .react-flow__controls-button,
 .react-flow__minimap {
@@ -225,6 +252,6 @@ h3 {
   color: var(--foreground);
   border-color: var(--border);
 }
-.react-flow__edge-path {
-  stroke: var(--muted-foreground);
+.react-flow__edge.hot .react-flow__edge-path {
+  stroke: var(--brand-ink);
 }

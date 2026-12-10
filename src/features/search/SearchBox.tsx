@@ -31,7 +31,7 @@ export function SearchBox({ people, onPick }: { people: Person[]; onPick: (id: s
         <ul
           id="search-results"
           role="listbox"
-          className="bg-popover absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-md border shadow-md"
+          className="bg-popover absolute z-30 mt-1 max-h-72 w-full overflow-auto border text-foreground"
         >
           {hits.length === 0 && (
             <li className="text-muted-foreground px-3 py-2 text-sm">{hu.tree.searchNone}</li>

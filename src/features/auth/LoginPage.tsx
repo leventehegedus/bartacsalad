@@ -21,58 +21,65 @@ export function LoginPage() {
         : hu.login.failed
 
   return (
-    <main className="paper-sky flex min-h-svh flex-col items-center justify-center gap-8 p-4">
-      <div className="text-center">
-        <h1 className="text-5xl sm:text-7xl">
-          {hu.appNameLead} <span className="accent-word">{hu.appNameAccent}</span>
-        </h1>
-        <p className="text-muted-foreground mt-3 text-lg">{hu.tagline}</p>
+    <main className="dark bg-background text-foreground flex min-h-svh flex-col">
+      <header className="flex h-16 items-center border-b px-6 sm:px-12">
+        <span className="text-lg font-medium tracking-[-0.03em] uppercase">{hu.appName}</span>
+      </header>
+      <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 py-12 sm:px-12 md:grid-cols-[1.2fr_1fr]">
+        <div>
+          <h1 className="display text-5xl sm:text-7xl lg:text-[5.8rem]">
+            {hu.appNameLead}
+            <br />
+            <span className="accent-word">{hu.appNameAccent}.</span>
+          </h1>
+          <p className="mt-6 max-w-md text-base leading-relaxed md:text-lg">{hu.tagline}</p>
+        </div>
+        <Card className="crosshair w-full max-w-md justify-self-end rounded-none bg-white text-[#171717] shadow-none ring-0 [--background:#fff] [--border:rgb(23_23_23/0.3)] [--card-foreground:#171717] [--foreground:#171717] [--input:rgb(23_23_23/0.35)] [--muted-foreground:#606060]">
+          <CardHeader>
+            <CardTitle className="label-mono">{hu.login.title}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                login.mutate({ user, password })
+              }}
+            >
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="user">{hu.login.user}</Label>
+                <Input
+                  id="user"
+                  autoComplete="username"
+                  value={user}
+                  onChange={(e) => setUser(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="password">{hu.login.password}</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+              {message && (
+                <p role="alert" className="text-destructive text-sm">
+                  {message}
+                </p>
+              )}
+              <Button type="submit" disabled={login.isPending}>
+                {hu.login.submit}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       </div>
-      <Card className="w-full max-w-sm rounded-3xl shadow-lg">
-        <CardHeader>
-          <CardTitle className="font-serif text-2xl">{hu.login.title}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              login.mutate({ user, password })
-            }}
-          >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user">{hu.login.user}</Label>
-              <Input
-                id="user"
-                autoComplete="username"
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">{hu.login.password}</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            {message && (
-              <p role="alert" className="text-destructive text-sm">
-                {message}
-              </p>
-            )}
-            <Button type="submit" disabled={login.isPending}>
-              {hu.login.submit}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
     </main>
   )
 }

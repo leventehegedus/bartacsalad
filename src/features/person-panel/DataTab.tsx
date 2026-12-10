@@ -66,7 +66,7 @@ function PersonForm({ person }: { person: Person }) {
         <Label htmlFor="f-sex">{hu.panel.sex}</Label>
         <select
           id="f-sex"
-          className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+          className="border-input bg-background h-10 rounded-none border px-2 text-sm"
           {...register('sex')}
         >
           {(['m', 'f', 'u'] as const).map((s) => (
@@ -125,9 +125,9 @@ function FieldsEditor({ person, fields }: { person: Person; fields: Field[] }) {
   })
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <h3 className="text-muted-foreground text-xs font-medium uppercase">{hu.panel.customFields}</h3>
+      <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.customFields}</h3>
       {arr.fields.map((f, i) => (
-        <div key={f.id} className="flex flex-col gap-1 rounded-md border p-2">
+        <div key={f.id} className="flex flex-col gap-1 border border-dashed p-2">
           <Input
             aria-label={hu.panel.fieldLabel}
             placeholder={hu.panel.fieldLabel}

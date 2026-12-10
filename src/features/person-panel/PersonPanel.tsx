@@ -24,21 +24,21 @@ export function PersonPanel({
   return (
     <aside
       aria-label={p.name || hu.tree.untitled}
-      className="bg-card text-card-foreground fixed inset-x-2 bottom-2 z-20 flex h-[52svh] flex-col overflow-hidden rounded-3xl border shadow-lg md:absolute md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:h-auto md:w-80"
+      className="bg-card text-card-foreground fixed inset-x-0 bottom-0 z-20 flex h-[52svh] flex-col overflow-hidden border-t md:absolute md:inset-x-auto md:top-0 md:right-0 md:bottom-0 md:h-auto md:w-96 md:border-t-0 md:border-l"
     >
-      <div className="flex items-start justify-between gap-2 border-b p-3">
-        <h2 className="text-base font-semibold break-words">{p.name || hu.tree.untitled}</h2>
+      <div className="flex items-start justify-between gap-2 border-b p-4">
+        <h2 className="text-2xl leading-tight break-words">{p.name || hu.tree.untitled}</h2>
         <Button variant="ghost" size="sm" onClick={onClose}>
           {hu.close}
         </Button>
       </div>
       <Tabs defaultValue="data" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-3 mt-3">
+        <TabsList className="mx-4 mt-4">
           <TabsTrigger value="data">{hu.panel.tabs.data}</TabsTrigger>
           <TabsTrigger value="photos">{hu.panel.tabs.photos}</TabsTrigger>
           <TabsTrigger value="relations">{hu.panel.tabs.relations}</TabsTrigger>
         </TabsList>
-        <div className="min-h-0 flex-1 overflow-auto p-3">
+        <div className="min-h-0 flex-1 overflow-auto p-4">
           <TabsContent value="data">
             <DataTab
               key={p.id}

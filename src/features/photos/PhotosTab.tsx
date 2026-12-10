@@ -75,7 +75,7 @@ function Uploader({ personId }: { personId: string }) {
       {jobs.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
           {jobs.map((j) => (
-            <li key={j.key} className="flex flex-col gap-1 rounded-xl border p-2">
+            <li key={j.key} className="flex flex-col gap-1 border border-dashed p-2">
               <span className="truncate">{j.file.name}</span>
               {j.state === 'working' && (
                 <progress
@@ -119,12 +119,12 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
       await qc.invalidateQueries({ queryKey: treeKey })
     })
   return (
-    <li className="flex flex-col gap-2 rounded-2xl border p-2">
+    <li className="flex flex-col gap-2 border p-2">
       <button
         type="button"
         onClick={onOpen}
         aria-label={`${hu.photos.open}: ${photo.description || photo.year || ''}`}
-        className="overflow-hidden rounded-xl"
+        className="overflow-hidden"
       >
         <img
           src={photoUrl(photo.id, 'thumb')}
@@ -229,7 +229,7 @@ function Viewer({
             <img
               src={photoUrl(photo.id, 'full')}
               alt={photo.description}
-              className="max-h-[70svh] w-full rounded-xl object-contain"
+              className="max-h-[70svh] w-full object-contain"
             />
             <DialogFooter>
               <Button variant="outline" disabled={index === 0} onClick={() => onIndex(index - 1)}>

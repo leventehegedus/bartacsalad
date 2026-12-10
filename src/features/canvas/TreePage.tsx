@@ -33,9 +33,9 @@ function TreeView() {
   }, [])
 
   return (
-    <div className="paper-sky flex h-svh flex-col p-2 sm:p-3">
-      <header className="bg-card flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-3xl border px-3 py-1.5 shadow-md sm:rounded-full sm:px-4 sm:py-2">
-        <h1 className="mr-1 text-xl sm:mr-2 sm:text-2xl">
+    <div className="flex h-svh flex-col">
+      <header className="dark bg-background text-foreground flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
+        <h1 className="mr-2 text-lg tracking-[-0.03em] uppercase">
           {hu.appNameLead} <span className="accent-word">{hu.appNameAccent}</span>
         </h1>
         {tree.data && (
@@ -69,7 +69,7 @@ function TreeView() {
           <span className="hidden sm:inline">{hu.logout}</span>
         </Button>
       </header>
-      <main className="relative mt-2 min-h-0 flex-1 overflow-hidden rounded-3xl border shadow-md">
+      <main className="relative min-h-0 flex-1 overflow-hidden">
         {tree.isPending && <p className="p-4">{hu.loading}</p>}
         {tree.isError && (
           <div role="alert" className="flex flex-col items-start gap-2 p-4">

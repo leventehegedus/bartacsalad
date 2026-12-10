@@ -30,7 +30,7 @@ export function ExportMenu({ tree }: { tree: Tree }) {
         <span className="hidden sm:inline">{hu.edit.export}</span>
       </Button>
       {open && (
-        <div className="bg-popover absolute right-0 z-30 mt-1 flex w-40 flex-col rounded-md border p-1 shadow-md">
+        <div className="bg-popover absolute right-0 z-30 mt-1 flex w-40 flex-col border p-1">
           <Button
             variant="ghost"
             size="sm"
