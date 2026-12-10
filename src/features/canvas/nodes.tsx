@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils'
 import type { FlowNode } from '@/lib/flow'
 
 const sexClass = {
-  m: 'bg-sky-50 border-sky-400 dark:bg-sky-950 dark:border-sky-600',
-  f: 'bg-rose-50 border-rose-300 dark:bg-rose-950 dark:border-rose-700',
-  u: 'bg-neutral-100 border-neutral-400 dark:bg-neutral-800 dark:border-neutral-600',
+  m: 'bg-[#dfe8f1] border-[#7c9cc0] text-[#1b2a4a] dark:bg-[#1f3556] dark:border-[#5d7fa6] dark:text-[#f5f0e8]',
+  f: 'bg-[#f6e1da] border-[#d4897d] text-[#1b2a4a] dark:bg-[#47282a] dark:border-[#b06e66] dark:text-[#f5f0e8]',
+  u: 'bg-[#ece5d4] border-[#b3a98f] text-[#1b2a4a] dark:bg-[#2b3550] dark:border-[#6b7595] dark:text-[#f5f0e8]',
 } as const
 
 type PersonProps = NodeProps & { data: Extract<FlowNode, { type: 'person' }>['data'] }
@@ -21,9 +21,9 @@ export const PersonNode = memo(function PersonNode({ data }: PersonProps) {
     <div
       style={{ width: NODE_W, height: NODE_H }}
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-2 text-center text-xs',
+        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-[1.5px] px-2 text-center text-xs shadow-sm',
         sexClass[p.sex],
-        selected && 'border-primary border-4',
+        selected && 'border-primary border-[3px] shadow-lg',
         dim && 'opacity-25',
       )}
       title={[p.name, life, p.occupation, p.note].filter(Boolean).join('\n')}
@@ -31,9 +31,9 @@ export const PersonNode = memo(function PersonNode({ data }: PersonProps) {
       <Handle id="t" type="target" position={Position.Top} className="!invisible" />
       <Handle id="l" type="target" position={Position.Left} className="!invisible" />
       <Handle id="r" type="source" position={Position.Right} className="!invisible" />
-      <div className="line-clamp-2 text-[13px] font-semibold">{p.name || hu.tree.untitled}</div>
+      <div className="line-clamp-2 font-serif text-[15px] leading-tight">{p.name || hu.tree.untitled}</div>
       {life && <div>{life}</div>}
-      {p.occupation && <div className="text-muted-foreground line-clamp-3 text-[11px]">{p.occupation}</div>}
+      {p.occupation && <div className="line-clamp-3 text-[11px] opacity-75">{p.occupation}</div>}
     </div>
   )
 })

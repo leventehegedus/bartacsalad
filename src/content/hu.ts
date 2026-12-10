@@ -1,6 +1,9 @@
 // All user-facing Hungarian copy lives here.
 export const hu = {
   appName: 'Barta Családfa',
+  appNameLead: 'Barta',
+  appNameAccent: 'Családfa',
+  tagline: 'Családunk története, egy helyen.',
   loading: 'Betöltés…',
   retry: 'Újra',
   close: 'Bezárás',

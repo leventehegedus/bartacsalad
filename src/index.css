@@ -1,13 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/epilogue';
+@import '@fontsource/dm-serif-display/latin-400.css';
+@import '@fontsource/dm-serif-display/latin-ext-400.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: 'DM Serif Display', Georgia, serif;
+  --font-sans: 'Epilogue Variable', system-ui, sans-serif;
+  --font-serif: 'DM Serif Display', Georgia, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -149,4 +152,79 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Vintage travel-poster look: cream paper, navy ink, brick-red accent. */
+:root {
+  --radius: 1rem;
+  --background: #f5f0e8;
+  --foreground: #1b2a4a;
+  --card: #fbf8f2;
+  --card-foreground: #1b2a4a;
+  --popover: #fbf8f2;
+  --popover-foreground: #1b2a4a;
+  --primary: #c0392b;
+  --primary-foreground: #ffffff;
+  --secondary: #e9e1d0;
+  --secondary-foreground: #1b2a4a;
+  --muted: #ebe4d4;
+  --muted-foreground: #515e7a;
+  --accent: #e9e1d0;
+  --accent-foreground: #1b2a4a;
+  --destructive: #a52a1d;
+  --border: #d9cfba;
+  --input: #cfc4ab;
+  --ring: #c0392b;
+}
+.dark {
+  --background: #131c33;
+  --foreground: #f5f0e8;
+  --card: #1b2a4a;
+  --card-foreground: #f5f0e8;
+  --popover: #1b2a4a;
+  --popover-foreground: #f5f0e8;
+  --primary: #e0594a;
+  --primary-foreground: #1b0f0d;
+  --secondary: #263760;
+  --secondary-foreground: #f5f0e8;
+  --muted: #22325a;
+  --muted-foreground: #b4bdd2;
+  --accent: #263760;
+  --accent-foreground: #f5f0e8;
+  --destructive: #ff8a7a;
+  --border: #33446f;
+  --input: #3d4f7e;
+  --ring: #e0594a;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.paper-sky {
+  background:
+    radial-gradient(60rem 28rem at 15% -5%, color-mix(in srgb, #8fb2d4 45%, transparent), transparent 70%),
+    radial-gradient(50rem 24rem at 90% 0%, color-mix(in srgb, #8fb2d4 35%, transparent), transparent 70%),
+    var(--background);
+}
+.dark .paper-sky {
+  background: var(--background);
+}
+.accent-word {
+  color: var(--primary);
+}
+.react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.react-flow__controls-button,
+.react-flow__minimap {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.react-flow__edge-path {
+  stroke: var(--muted-foreground);
 }

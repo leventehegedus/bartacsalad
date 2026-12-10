@@ -21,10 +21,16 @@ export function LoginPage() {
         : hu.login.failed
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
+    <main className="paper-sky flex min-h-svh flex-col items-center justify-center gap-8 p-4">
+      <div className="text-center">
+        <h1 className="text-5xl sm:text-7xl">
+          {hu.appNameLead} <span className="accent-word">{hu.appNameAccent}</span>
+        </h1>
+        <p className="text-muted-foreground mt-3 text-lg">{hu.tagline}</p>
+      </div>
+      <Card className="w-full max-w-sm rounded-3xl shadow-lg">
         <CardHeader>
-          <CardTitle className="text-xl">{hu.appName}</CardTitle>
+          <CardTitle className="font-serif text-2xl">{hu.login.title}</CardTitle>
         </CardHeader>
         <CardContent>
           <form
