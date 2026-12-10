@@ -26,6 +26,26 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
   await expect(page.getByRole('complementary', { name: 'Minta Gyula' })).toBeVisible()
   await page.keyboard.press('Escape')
 
+  // timeline: birth order, click opens the panel
+  await page.getByRole('button', { name: 'Idővonal' }).click()
+  const timeline = page.getByRole('region', { name: /Idővonal/ })
+  const names = await timeline
+    .locator('li button')
+    .evaluateAll((els) => els.map((e) => e.querySelector('span.block')?.textContent))
+  // other specs share the server and may add people without a birth date; check the seeded ones
+  expect(names.filter((n) => n && /^(Minta|Példa|Teszt) /.test(n))).toEqual([
+    'Minta Gyula',
+    'Példa Julianna',
+    'Minta Péter',
+    'Teszt Anna',
+    'Minta Zoltán',
+    'Minta Éva',
+  ])
+  await timeline.getByRole('button', { name: /^Minta Zoltán/ }).click()
+  await expect(page.getByRole('complementary', { name: 'Minta Zoltán' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fa', exact: true }).click()
+  await expect(page.locator('.react-flow__node-person').first()).toBeVisible()
+
   await page.getByRole('button', { name: 'Kilépés' }).click()
   await expect(page.getByRole('button', { name: 'Belépés' })).toBeVisible()
   expect((await request.get('http://localhost:3000/api/tree')).status()).toBe(401)

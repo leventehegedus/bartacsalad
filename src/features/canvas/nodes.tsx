@@ -6,12 +6,7 @@ import { lifeText } from '@/lib/people'
 import { photoUrl } from '@/lib/photos'
 import { cn } from '@/lib/utils'
 import type { FlowNode } from '@/lib/flow'
-
-const sexClass = {
-  m: 'bg-[#e9eff7] border-[#171717]/35 text-[#171717] dark:bg-[#1e2733] dark:border-white/25 dark:text-white',
-  f: 'bg-[#f7ecea] border-[#171717]/35 text-[#171717] dark:bg-[#33201f] dark:border-white/25 dark:text-white',
-  u: 'bg-[#f2f2f2] border-[#171717]/35 text-[#171717] dark:bg-[#262626] dark:border-white/25 dark:text-white',
-} as const
+import { sexClass } from './sexClass'
 
 type PersonProps = NodeProps & { data: Extract<FlowNode, { type: 'person' }>['data'] }
 
@@ -24,7 +19,7 @@ export const PersonNode = memo(function PersonNode({ data }: PersonProps) {
       className={cn(
         'flex cursor-pointer flex-col items-center justify-center gap-1 rounded-none border px-2 text-center text-xs',
         sexClass[p.sex],
-        selected && 'outline-primary outline-[3px] outline-offset-2',
+        selected && 'outline-foreground outline-[3px] outline-offset-2',
         dim && 'opacity-25',
       )}
       title={[p.name, life, p.occupation, p.note].filter(Boolean).join('\n')}

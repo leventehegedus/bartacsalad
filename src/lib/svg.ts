@@ -4,7 +4,7 @@ import { NODE_H, NODE_W } from './placement.js'
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-const FILL = { m: ['#e3edf7', '#7c9cc0'], f: ['#fbe6e3', '#d98f86'], u: ['#ececea', '#a8a8a4'] } as const
+const FILL = { m: ['#22c55e', '#15803d'], f: ['#ffffff', '#171717'], u: ['#ececea', '#a8a8a4'] } as const
 
 function wrap(text: string, n: number, max: number): string[] {
   const out: string[] = []

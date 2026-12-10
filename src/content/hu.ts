@@ -27,6 +27,12 @@ export const hu = {
     hint: 'Húzd a hátteret a mozgáshoz, görgess a nagyításhoz.',
     canvas: 'Családfa',
   },
+  view: { label: 'Nézet', tree: 'Fa', timeline: 'Idővonal' },
+  timeline: {
+    title: 'Idővonal, születési sorrendben',
+    unknown: 'Ismeretlen születési idő',
+    noBirth: 'nincs adat',
+  },
   edit: {
     undo: 'Visszavonás',
     saving: 'Mentés…',

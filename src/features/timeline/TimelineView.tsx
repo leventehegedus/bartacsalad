@@ -1,0 +1,56 @@
+import { useMemo } from 'react'
+import type { Person } from '@shared/schemas'
+import { hu } from '@/content/hu'
+import { sexClass } from '@/features/canvas/sexClass'
+import { timelineGroups } from '@/lib/timeline'
+import { cn } from '@/lib/utils'
+
+type Props = { people: Person[]; selectedId: string | null; onSelect: (id: string) => void }
+
+export function TimelineView({ people, selectedId, onSelect }: Props) {
+  const groups = useMemo(() => timelineGroups(people), [people])
+  return (
+    <div className={cn('h-full overflow-y-auto', selectedId && 'pb-[52svh] md:pr-96 md:pb-0')}>
+      <section aria-label={hu.timeline.title} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+        {groups.map((g) => (
+          <div key={g.decade ?? 'unknown'} className="mb-8">
+            <h2 className="display border-b pb-2 text-4xl sm:text-5xl">
+              {g.decade === null ? hu.timeline.unknown : `${g.decade}–${g.decade + 9}`}
+            </h2>
+            <ol className="mt-2">
+              {g.people.map((p) => (
+                <li
+                  key={p.id}
+                  className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]"
+                >
+                  <span className="text-muted-foreground self-center truncate text-right font-mono text-xs">
+                    {p.birthDate || hu.timeline.noBirth}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(p.id)}
+                    aria-current={p.id === selectedId || undefined}
+                    className={cn(
+                      'hover:bg-accent focus-visible:ring-ring relative flex items-center gap-3 border-l py-2 pl-4 text-left outline-none focus-visible:ring-2',
+                      p.id === selectedId && 'bg-accent',
+                    )}
+                  >
+                    <span aria-hidden className={cn('size-3 shrink-0 border', sexClass[p.sex])} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium tracking-[-0.02em]">
+                        {p.name || hu.tree.untitled}
+                      </span>
+                      <span className="text-muted-foreground block truncate font-mono text-[11px]">
+                        {[p.deathDate && `† ${p.deathDate}`, p.occupation].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </section>
+    </div>
+  )
+}

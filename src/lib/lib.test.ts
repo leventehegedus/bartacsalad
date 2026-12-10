@@ -220,3 +220,26 @@ describe('photo helpers', () => {
     expect(isAcceptedFile({ type: 'image/gif', name: 'a.gif' })).toBe(false)
   })
 })
+
+import { timelineGroups } from './timeline.js'
+
+describe('timelineGroups', () => {
+  it('orders by birth date, groups by decade, unknown births last', () => {
+    const p = (name: string, birthDate: string) => ({ name, birthDate })
+    const groups = timelineGroups([
+      p('Cecil', ''),
+      p('Dóra', '1968.05.14'),
+      p('Ábel', '1968'),
+      p('Edit', '197?.??.??'),
+      p('Béla', '1943.12.01'),
+      p('Anna', 'ismeretlen'),
+      p('Feri', '1968.01.30 - 1970'),
+    ])
+    expect(groups.map((g) => [g.decade, g.people.map((x) => x.name)])).toEqual([
+      [1940, ['Béla']],
+      [1960, ['Ábel', 'Feri', 'Dóra']],
+      [1970, ['Edit']],
+      [null, ['Anna', 'Cecil']],
+    ])
+  })
+})

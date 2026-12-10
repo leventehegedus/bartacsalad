@@ -1,4 +1,4 @@
-import { LogOut, Undo2 } from 'lucide-react'
+import { ListOrdered, LogOut, Network, Undo2 } from 'lucide-react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
@@ -11,6 +11,7 @@ import { useLogout } from '@/features/auth/useSession'
 import { PersonPanel } from '@/features/person-panel/PersonPanel'
 import { SearchBox } from '@/features/search/SearchBox'
 import { api } from '@/lib/api'
+import { TimelineView } from '@/features/timeline/TimelineView'
 import { TreeCanvas } from './TreeCanvas'
 
 export function TreePage() {
@@ -27,6 +28,7 @@ function TreeView() {
   const logout = useLogout()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusTick, setFocusTick] = useState(0)
+  const [view, setView] = useState<'tree' | 'timeline'>('tree')
   const pick = useCallback((id: string) => {
     setSelectedId(id)
     setFocusTick((t) => t + 1)
@@ -38,11 +40,34 @@ function TreeView() {
         <h1 className="mr-2 text-lg tracking-[-0.03em] uppercase">
           {hu.appNameLead} <span className="accent-word">{hu.appNameAccent}</span>
         </h1>
-        {tree.data && (
-          <div className="order-last w-full sm:order-none sm:w-auto">
-            <SearchBox people={tree.data.people} onPick={pick} />
+        <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto">
+          <div role="group" aria-label={hu.view.label} className="flex shrink-0">
+            {(
+              [
+                ['tree', Network, hu.view.tree],
+                ['timeline', ListOrdered, hu.view.timeline],
+              ] as const
+            ).map(([v, Icon, label]) => (
+              <Button
+                key={v}
+                variant={view === v ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={view === v}
+                aria-label={label}
+                title={label}
+                onClick={() => setView(v)}
+              >
+                <Icon aria-hidden />
+                <span className="hidden sm:inline">{label}</span>
+              </Button>
+            ))}
           </div>
-        )}
+          {tree.data && (
+            <div className="min-w-0 flex-1">
+              <SearchBox people={tree.data.people} onPick={pick} />
+            </div>
+          )}
+        </div>
         <span className="ml-auto flex items-center gap-2">
           <SaveStatus />
           <Button
@@ -95,13 +120,17 @@ function TreeView() {
         )}
         {tree.data && tree.data.people.length > 0 && (
           <ReactFlowProvider>
-            <TreeCanvas
-              tree={tree.data}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              focusTick={focusTick}
-              onNewPerson={pick}
-            />
+            {view === 'tree' ? (
+              <TreeCanvas
+                tree={tree.data}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                focusTick={focusTick}
+                onNewPerson={pick}
+              />
+            ) : (
+              <TimelineView people={tree.data.people} selectedId={selectedId} onSelect={setSelectedId} />
+            )}
             {selectedId && (
               <PersonPanel
                 tree={tree.data}
