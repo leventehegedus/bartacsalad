@@ -115,7 +115,7 @@ describe('kinSet', () => {
 
 describe('people helpers', () => {
   it('formats life text', () => {
-    expect(lifeText({ birthDate: '1944', deathDate: '' })).toBe('* 1944')
+    expect(lifeText({ birthDate: '1944', deathDate: '' })).toBe('1944')
     expect(lifeText({ birthDate: '', deathDate: '2001' })).toBe('† 2001')
     expect(lifeText({ birthDate: '1900', deathDate: '1980' })).toBe('1900 – 1980')
   })

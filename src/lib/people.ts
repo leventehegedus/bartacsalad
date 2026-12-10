@@ -2,7 +2,7 @@ import type { Person } from '../../shared/schemas.js'
 
 export function lifeText(p: Pick<Person, 'birthDate' | 'deathDate'>): string {
   if (p.birthDate && p.deathDate) return `${p.birthDate} – ${p.deathDate}`
-  if (p.birthDate) return `* ${p.birthDate}`
+  if (p.birthDate) return p.birthDate // living: no star, only the death gets a mark
   if (p.deathDate) return `† ${p.deathDate}`
   return ''
 }

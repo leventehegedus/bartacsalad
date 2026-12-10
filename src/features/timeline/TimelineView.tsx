@@ -25,7 +25,8 @@ export function TimelineView({ people, selectedId, onSelect }: Props) {
                 >
                   <span className="self-center text-right font-mono text-xs leading-snug">
                     <span className="text-muted-foreground block truncate">
-                      <span className="sr-only">{hu.timeline.born} </span>*{' '}
+                      <span className="sr-only">{hu.timeline.born} </span>
+                      {p.deathDate ? '* ' : ''}
                       {p.birthDate || hu.timeline.noBirth}
                     </span>
                     {p.deathDate && (
