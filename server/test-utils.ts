@@ -1,11 +1,11 @@
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
-import { createApp } from './app'
-import type { BlobStore } from './blob'
-import { schema, type Db } from './db/client'
-import type { Config } from './env'
-import { signSession } from './session'
+import { createApp } from './app.js'
+import type { BlobStore } from './blob.js'
+import { schema, type Db } from './db/client.js'
+import type { Config } from './env.js'
+import { signSession } from './session.js'
 
 export const config: Config = {
   DATABASE_URL: 'unused',

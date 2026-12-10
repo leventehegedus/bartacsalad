@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { dateProblems, parseDate } from './dates'
-import { validateAddChild, validateAddPartner, validateNewUnion, type UnionLinks } from './graph'
-import { ImportError, parseFamilyFile } from './import'
-import { findFreeSlot, NODE_W } from './placement'
+import { dateProblems, parseDate } from './dates.js'
+import { validateAddChild, validateAddPartner, validateNewUnion, type UnionLinks } from './graph.js'
+import { ImportError, parseFamilyFile } from './import.js'
+import { findFreeSlot, NODE_W } from './placement.js'
 
 describe('parseDate', () => {
   it.each([

@@ -1,7 +1,7 @@
 import { serve } from '@hono/node-server'
-import { createApp } from './app'
-import { connect } from './db/client'
-import { loadConfig } from './env'
+import { createApp } from './app.js'
+import { connect } from './db/client.js'
+import { loadConfig } from './env.js'
 
 const config = loadConfig()
 serve({ fetch: createApp({ db: connect(config.DATABASE_URL), config }).fetch, port: 3000 })

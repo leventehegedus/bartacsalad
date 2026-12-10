@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { connect } from '../server/db/client'
-import { importFamily } from '../server/repo'
-import { findDataProblems } from '../src/lib/problems'
-import { ImportError, parseFamilyFile } from '../src/lib/import'
+import { connect } from '../server/db/client.js'
+import { importFamily } from '../server/repo.js'
+import { findDataProblems } from '../src/lib/problems.js'
+import { ImportError, parseFamilyFile } from '../src/lib/import.js'
 
 const force = process.argv.includes('--force')
 const file = process.argv.find((a) => a.endsWith('.json')) ?? 'seed/family.json'

@@ -1,6 +1,6 @@
-import { dateProblems, parseDate } from './dates'
-import { ancestorsOf, type UnionLinks } from './graph'
-import type { FamilyFile } from './import'
+import { dateProblems, parseDate } from './dates.js'
+import { ancestorsOf, type UnionLinks } from './graph.js'
+import type { FamilyFile } from './import.js'
 
 /** Data-quality report for a family file. Reports only; never changes data. */
 export function findDataProblems(f: FamilyFile): string[] {

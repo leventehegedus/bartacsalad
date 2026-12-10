@@ -5,9 +5,9 @@ import {
   validateNewUnion,
   type LinkError,
   type UnionLinks,
-} from '../src/lib/graph'
-import type { FamilyFile } from '../src/lib/import'
-import type { Photo, Tree } from '../shared/schemas'
+} from '../src/lib/graph.js'
+import type { FamilyFile } from '../src/lib/import.js'
+import type { Photo, Tree } from '../shared/schemas.js'
 import type { z } from 'zod'
 import type {
   fieldsInput,
@@ -15,9 +15,9 @@ import type {
   personPatchInput,
   photoPatchInput,
   photoRegisterInput,
-} from '../shared/schemas'
-import { schema, type Db } from './db/client'
-import { AppError } from './errors'
+} from '../shared/schemas.js'
+import { schema, type Db } from './db/client.js'
+import { AppError } from './errors.js'
 
 const { person, field, union, unionPartner, unionChild, photo, loginAttempt } = schema
 const newId = () => crypto.randomUUID()

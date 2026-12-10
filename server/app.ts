@@ -9,13 +9,13 @@ import {
   personRefInput,
   unionCreateInput,
   unionPatchInput,
-} from '../shared/schemas'
-import { vercelBlob, type BlobStore } from './blob'
-import type { Db } from './db/client'
-import type { Config } from './env'
-import { AppError } from './errors'
-import * as repo from './repo'
-import { SESSION_COOKIE, SESSION_MAX_AGE, safeEqual, signSession, verifySession } from './session'
+} from '../shared/schemas.js'
+import { vercelBlob, type BlobStore } from './blob.js'
+import type { Db } from './db/client.js'
+import type { Config } from './env.js'
+import { AppError } from './errors.js'
+import * as repo from './repo.js'
+import { SESSION_COOKIE, SESSION_MAX_AGE, safeEqual, signSession, verifySession } from './session.js'
 
 export type AppDeps = { db: Db; config: Config; blob?: BlobStore }
 

@@ -1,6 +1,6 @@
-import { createApp } from '../server/app'
-import { connect } from '../server/db/client'
-import { loadConfig } from '../server/env'
+import { createApp } from '../server/app.js'
+import { connect } from '../server/db/client.js'
+import { loadConfig } from '../server/env.js'
 
 const config = loadConfig()
 const app = createApp({ db: connect(config.DATABASE_URL), config })

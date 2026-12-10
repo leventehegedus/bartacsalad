@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Person, Tree } from '../shared/schemas'
-import { importFamily } from './repo'
-import { parseFamilyFile } from '../src/lib/import'
-import { config, testApp } from './test-utils'
-import { SESSION_MAX_AGE, signSession, verifySession } from './session'
+import type { Person, Tree } from '../shared/schemas.js'
+import { importFamily } from './repo.js'
+import { parseFamilyFile } from '../src/lib/import.js'
+import { config, testApp } from './test-utils.js'
+import { SESSION_MAX_AGE, signSession, verifySession } from './session.js'
 
 const json = async <T>(r: Response) => (await r.json()) as T
 
@@ -132,7 +132,7 @@ describe('unions and links', () => {
     const { call, mk, db, deleted } = await setup()
     const [a, c] = [await mk('A'), await mk('C')]
     await call('POST', '/unions', { partners: [a], children: [c] })
-    const { photo } = await import('./db/schema')
+    const { photo } = await import('./db/schema.js')
     await db.insert(photo).values({
       id: 'ph1',
       personId: a,

@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from '../shared/schemas'
+import type { ApiErrorCode } from '../shared/schemas.js'
 
 export class AppError extends Error {
   readonly status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500
