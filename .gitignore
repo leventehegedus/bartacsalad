@@ -31,3 +31,4 @@ seed/
 .vercel
 test-results
 playwright-report
+.env*
