@@ -2,6 +2,7 @@
 // web on :5180, API on :3001 (other ports than the e2e servers, so tests never reuse this one).
 // Data lives in .data/ (git-ignored). Delete that folder to start over.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createServer as createNetServer } from 'node:net'
 import { PGlite } from '@electric-sql/pglite'
 import { serve } from '@hono/node-server'
 import { drizzle } from 'drizzle-orm/pglite'
@@ -18,6 +19,23 @@ import { parseFamilyFile } from '../src/lib/import.js'
 
 const API_PORT = 3001
 const WEB_PORT = 5180
+
+// A second copy must not open the same database folder; stop here with a clear message instead.
+const portBusy = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const probe = createNetServer()
+      .once('error', () => resolve(true))
+      .once('listening', () => probe.close(() => resolve(false)))
+      .listen(port, 'localhost')
+  })
+for (const port of [API_PORT, WEB_PORT])
+  if (await portBusy(port)) {
+    console.error(
+      `Port ${port} is in use: \`pnpm local\` is probably already running (http://localhost:${WEB_PORT}).\n` +
+        `Stop the other one (Ctrl+C in its terminal, or: lsof -ti tcp:${port} | xargs kill) and try again.`,
+    )
+    process.exit(1)
+  }
 
 mkdirSync('.data', { recursive: true })
 const pg = drizzle(new PGlite('.data/db'), { schema })
