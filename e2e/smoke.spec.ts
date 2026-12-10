@@ -48,6 +48,7 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
     'Minta Zoltán',
     'Minta Éva',
   ])
+  await expect(timeline.locator('li', { hasText: 'Minta Gyula' })).toContainText('† 2015')
   await timeline.getByRole('button', { name: /^Minta Zoltán/ }).click()
   await expect(page.getByRole('complementary', { name: 'Minta Zoltán' })).toBeVisible()
   await page.getByRole('button', { name: 'Fa', exact: true }).click()

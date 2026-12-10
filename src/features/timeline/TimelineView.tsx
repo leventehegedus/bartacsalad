@@ -23,8 +23,16 @@ export function TimelineView({ people, selectedId, onSelect }: Props) {
                   key={p.id}
                   className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]"
                 >
-                  <span className="text-muted-foreground self-center truncate text-right font-mono text-xs">
-                    {p.birthDate || hu.timeline.noBirth}
+                  <span className="self-center text-right font-mono text-xs leading-snug">
+                    <span className="text-muted-foreground block truncate">
+                      <span className="sr-only">{hu.timeline.born} </span>*{' '}
+                      {p.birthDate || hu.timeline.noBirth}
+                    </span>
+                    {p.deathDate && (
+                      <span className="block truncate">
+                        <span className="sr-only">{hu.timeline.died} </span>† {p.deathDate}
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -41,7 +49,7 @@ export function TimelineView({ people, selectedId, onSelect }: Props) {
                         {p.name || hu.tree.untitled}
                       </span>
                       <span className="text-muted-foreground block truncate font-mono text-[11px]">
-                        {[p.deathDate && `† ${p.deathDate}`, p.occupation].filter(Boolean).join(' · ')}
+                        {p.occupation}
                       </span>
                     </span>
                   </button>

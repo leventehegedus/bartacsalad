@@ -32,6 +32,8 @@ export const hu = {
     title: 'Idővonal, születési sorrendben',
     unknown: 'Ismeretlen születési idő',
     noBirth: 'nincs adat',
+    born: 'Született:',
+    died: 'Meghalt:',
   },
   edit: {
     undo: 'Visszavonás',
