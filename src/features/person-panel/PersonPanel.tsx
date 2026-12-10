@@ -1,3 +1,4 @@
+import { GitFork } from 'lucide-react'
 import { useMemo } from 'react'
 import type { Tree } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
@@ -12,11 +13,15 @@ export function PersonPanel({
   personId,
   onSelect,
   onClose,
+  lineActive,
+  onShowLine,
 }: {
   tree: Tree
   personId: string
   onSelect: (id: string | null) => void
   onClose: () => void
+  lineActive: boolean
+  onShowLine: () => void
 }) {
   const byId = useMemo(() => new Map(tree.people.map((p) => [p.id, p])), [tree.people])
   const p = byId.get(personId)
@@ -28,9 +33,21 @@ export function PersonPanel({
     >
       <div className="flex items-start justify-between gap-2 border-b p-4">
         <h2 className="text-2xl leading-tight break-words">{p.name || hu.tree.untitled}</h2>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          {hu.close}
-        </Button>
+        <span className="flex shrink-0 gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={lineActive}
+            title={hu.lineage.showTitle}
+            onClick={onShowLine}
+          >
+            <GitFork aria-hidden />
+            {hu.lineage.show}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {hu.close}
+          </Button>
+        </span>
       </div>
       <Tabs defaultValue="data" className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mx-4 mt-4">

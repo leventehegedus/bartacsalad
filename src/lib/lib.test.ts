@@ -282,3 +282,48 @@ describe('timelineGroups', () => {
     expect(groups.at(-1)).toEqual({ decade: null, people: [{ person: people[5], estimated: false }] })
   })
 })
+
+import type { Tree } from '../../shared/schemas.js'
+import { bloodLine, restrictTree } from './lineage.js'
+
+describe('bloodLine', () => {
+  // nagyapa+nagyanya -> apa (+anya) -> en, testver ; en (+par) -> gyerek
+  const unions = [
+    u('u1', ['nagyapa', 'nagyanya'], ['apa', 'nagybacsi']),
+    u('u2', ['apa', 'anya'], ['en', 'testver']),
+    u('u3', ['en', 'par'], ['gyerek']),
+    u('u4', ['nagybacsi'], ['unokatestver']),
+    u('u5', ['testver', 'sogor'], []),
+  ]
+  it('keeps self, ancestors and descendants only', () => {
+    expect([...bloodLine(unions, 'en')].sort()).toEqual(
+      ['anya', 'apa', 'en', 'gyerek', 'nagyanya', 'nagyapa'].sort(),
+    )
+  })
+  it('cuts the tree to the line, keeping drawable unions', () => {
+    const people = [
+      'nagyapa',
+      'nagyanya',
+      'apa',
+      'anya',
+      'en',
+      'testver',
+      'par',
+      'gyerek',
+      'nagybacsi',
+      'unokatestver',
+      'sogor',
+    ].map((id) => ({ id }))
+    const tree = {
+      people,
+      unions: unions.map((x) => ({ ...x, dateText: '', version: 1 })),
+    } as unknown as Tree
+    const cut = restrictTree(tree, bloodLine(unions, 'en'))
+    expect(cut.people.map((p) => p.id)).toHaveLength(6)
+    expect(cut.unions.map((x) => [x.id, x.partners, x.children])).toEqual([
+      ['u1', ['nagyapa', 'nagyanya'], ['apa']],
+      ['u2', ['apa', 'anya'], ['en']],
+      ['u3', ['en'], ['gyerek']],
+    ])
+  })
+})

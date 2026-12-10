@@ -1,7 +1,7 @@
 import { ListOrdered, LogOut, Network, Undo2 } from 'lucide-react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { treeSchema } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import { hu } from '@/content/hu'
@@ -11,6 +11,7 @@ import { useLogout } from '@/features/auth/useSession'
 import { PersonPanel } from '@/features/person-panel/PersonPanel'
 import { SearchBox } from '@/features/search/SearchBox'
 import { api } from '@/lib/api'
+import { bloodLine, restrictTree } from '@/lib/lineage'
 import { TimelineView } from '@/features/timeline/TimelineView'
 import { TreeCanvas } from './TreeCanvas'
 
@@ -29,10 +30,25 @@ function TreeView() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusTick, setFocusTick] = useState(0)
   const [view, setView] = useState<'tree' | 'timeline'>('tree')
-  const pick = useCallback((id: string) => {
-    setSelectedId(id)
-    setFocusTick((t) => t + 1)
-  }, [])
+  // "Only this person's family line": self, ancestors and descendants, in both views.
+  const [lineOf, setLineOf] = useState<string | null>(null)
+  const lineOwner = tree.data?.people.find((p) => p.id === lineOf)
+  const line = useMemo(
+    () => (tree.data && lineOwner ? bloodLine(tree.data.unions, lineOwner.id) : null),
+    [tree.data, lineOwner],
+  )
+  const shown = useMemo(
+    () => (tree.data && line ? restrictTree(tree.data, line) : tree.data),
+    [tree.data, line],
+  )
+  const pick = useCallback(
+    (id: string) => {
+      if (line && !line.has(id)) setLineOf(null) // someone outside the line: show everyone again
+      setSelectedId(id)
+      setFocusTick((t) => t + 1)
+    },
+    [line],
+  )
 
   return (
     <div className="flex h-svh flex-col">
@@ -94,6 +110,21 @@ function TreeView() {
           <span className="hidden sm:inline">{hu.logout}</span>
         </Button>
       </header>
+      {line && lineOwner && (
+        <div className="bg-muted flex items-center gap-3 border-b px-3 py-2 sm:px-6">
+          <span className="label-mono text-muted-foreground hidden sm:inline">{hu.lineage.label}</span>
+          <span className="min-w-0 truncate font-medium">
+            {lineOwner.name || hu.tree.untitled}
+            <span className="text-muted-foreground font-mono text-xs">
+              {' '}
+              · {line.size} {hu.lineage.people}
+            </span>
+          </span>
+          <Button variant="outline" size="sm" className="ml-auto shrink-0" onClick={() => setLineOf(null)}>
+            {hu.lineage.clear}
+          </Button>
+        </div>
+      )}
       <main className="relative min-h-0 flex-1 overflow-hidden">
         {tree.isPending && <p className="p-4">{hu.loading}</p>}
         {tree.isError && (
@@ -118,11 +149,13 @@ function TreeView() {
             </Button>
           </div>
         )}
-        {tree.data && tree.data.people.length > 0 && (
+        {tree.data && shown && tree.data.people.length > 0 && (
           <ReactFlowProvider>
             {view === 'tree' ? (
               <TreeCanvas
-                tree={tree.data}
+                key={lineOf ?? 'all'} // remount to fit the view to what is shown
+                tree={shown}
+                allPeople={tree.data.people}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
                 focusTick={focusTick}
@@ -132,6 +165,7 @@ function TreeView() {
               <TimelineView
                 people={tree.data.people}
                 unions={tree.data.unions}
+                only={line}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
               />
@@ -142,6 +176,8 @@ function TreeView() {
                 personId={selectedId}
                 onSelect={(id) => (id ? pick(id) : setSelectedId(null))}
                 onClose={() => setSelectedId(null)}
+                lineActive={lineOf === selectedId}
+                onShowLine={() => setLineOf(selectedId)}
               />
             )}
           </ReactFlowProvider>

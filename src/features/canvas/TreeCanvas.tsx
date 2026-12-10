@@ -14,6 +14,8 @@ const nodeTypes = { person: PersonNode, union: UnionNode }
 
 type Props = {
   tree: Tree
+  /** Everyone, also people filtered out of `tree`, so new cards never land on a hidden one. */
+  allPeople: Person[]
   selectedId: string | null
   onSelect: (id: string | null) => void
   /** Increment to re-center on the selected person (search / panel links). */
@@ -21,7 +23,7 @@ type Props = {
   onNewPerson: (id: string) => void
 }
 
-export function TreeCanvas({ tree, selectedId, onSelect, focusTick, onNewPerson }: Props) {
+export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, onNewPerson }: Props) {
   const { run, ops } = useEdit()
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null)
   const people = useMemo(
@@ -106,7 +108,7 @@ export function TreeCanvas({ tree, selectedId, onSelect, focusTick, onNewPerson 
         className="absolute top-3 left-28 z-10"
         onClick={async () => {
           const c = rf.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
-          const pos = relativePosition('partner', { x: c.x - 176, y: c.y }, tree.people)
+          const pos = relativePosition('partner', { x: c.x - 176, y: c.y }, allPeople)
           const id = await run(async () => {
             const r = await ops.createPerson({ name: hu.panel.newPersonName, ...pos })
             return { result: r.id, undo: r.undo }

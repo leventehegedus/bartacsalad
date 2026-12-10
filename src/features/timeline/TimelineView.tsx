@@ -5,10 +5,23 @@ import { sexClass } from '@/features/canvas/sexClass'
 import { timelineGroups } from '@/lib/timeline'
 import { cn } from '@/lib/utils'
 
-type Props = { people: Person[]; unions: Union[]; selectedId: string | null; onSelect: (id: string) => void }
+type Props = {
+  people: Person[]
+  unions: Union[]
+  /** Show only these people (estimates still use the whole family). */
+  only?: Set<string> | null
+  selectedId: string | null
+  onSelect: (id: string) => void
+}
 
-export function TimelineView({ people, unions, selectedId, onSelect }: Props) {
-  const groups = useMemo(() => timelineGroups(people, unions), [people, unions])
+export function TimelineView({ people, unions, only, selectedId, onSelect }: Props) {
+  const groups = useMemo(() => {
+    const all = timelineGroups(people, unions)
+    if (!only) return all
+    return all
+      .map((g) => ({ ...g, people: g.people.filter((e) => only.has(e.person.id)) }))
+      .filter((g) => g.people.length)
+  }, [people, unions, only])
   return (
     <div className={cn('h-full overflow-y-auto', selectedId && 'pb-[52svh] md:pr-96 md:pb-0')}>
       <section aria-label={hu.timeline.title} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">

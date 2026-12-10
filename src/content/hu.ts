@@ -27,6 +27,13 @@ export const hu = {
     hint: 'Húzd a hátteret a mozgáshoz, görgess a nagyításhoz.',
     canvas: 'Családfa',
   },
+  lineage: {
+    show: 'Családfája',
+    showTitle: 'Csak a vér szerinti felmenők és leszármazottak mutatása',
+    label: 'Családfája:',
+    people: 'fő',
+    clear: 'Mindenki mutatása',
+  },
   view: { label: 'Nézet', tree: 'Fa', timeline: 'Idővonal' },
   timeline: {
     title: 'Idővonal, születési sorrendben',
