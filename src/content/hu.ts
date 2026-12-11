@@ -55,6 +55,9 @@ export const hu = {
     photos: 'Képek',
     story: 'Történet',
     photo: 'Kép',
+    order: 'Sorrend',
+    oldestFirst: 'Legrégebbi elöl',
+    newestFirst: 'Legújabb elöl',
   },
   edit: {
     undo: 'Visszavonás',
@@ -120,6 +123,7 @@ export const hu = {
     addPerson: 'Családtag hozzáadása',
     removePerson: 'Eltávolítás',
     addPhotos: 'Képek a történethez',
+    more: (n: number) => `és ${n} további`,
   },
   panel: {
     save: 'Mentés',

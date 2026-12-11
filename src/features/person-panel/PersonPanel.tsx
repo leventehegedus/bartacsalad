@@ -96,7 +96,7 @@ export function PersonPanel({
             <PhotosTab
               person={p}
               photos={galleryPhotos(tree.photos, p.id)}
-              ctx={{ people: tree.people, nameOf, onSelect }}
+              ctx={{ people: tree.people, nameOf, onSelect, stories: tree.stories }}
             />
           </TabsContent>
           <TabsContent value="relations">

@@ -51,12 +51,16 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
     .locator('input[type=file]')
     .setInputFiles({ name: 'proba.png', mimeType: 'image/png', buffer: png })
   await expect(panel.getByText('Kész')).toBeVisible()
-  await panel.getByLabel('Év').fill('1999')
-  await panel.getByLabel('Leírás').fill('Ballagás')
-  await panel.getByRole('button', { name: 'Mentés' }).click()
-  await expect(page.getByRole('status')).toHaveText('Elmentve')
-  await panel.getByRole('button', { name: 'Legyen profilkép' }).click()
-  await expect(panel.getByText('Profilkép', { exact: true })).toBeVisible()
+  // the gallery is a grid; details are edited in the viewer
+  await panel.getByRole('button', { name: /^Kép megnyitása/ }).click()
+  const viewer = page.getByRole('dialog')
+  await viewer.getByLabel('Év').fill('1999')
+  await viewer.getByLabel('Leírás').fill('Ballagás')
+  await viewer.getByRole('button', { name: 'Mentés' }).click()
+  await expect(viewer.getByRole('heading', { name: '1999' })).toBeVisible()
+  await viewer.getByRole('button', { name: 'Legyen profilkép' }).click()
+  await expect(viewer.getByText('Profilkép', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // reload, all still there
   await page.reload()
@@ -69,11 +73,13 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await p2.getByRole('tab', { name: 'Történetek' }).click()
   await expect(p2.getByText('Első iskolanap')).toBeVisible()
   await p2.getByRole('tab', { name: 'Galéria' }).click()
-  await expect(p2.getByLabel('Év')).toHaveValue('1999')
-  await expect(p2.getByLabel('Leírás')).toHaveValue('Ballagás')
   const img = p2.getByRole('img', { name: 'Ballagás' })
   await expect(img).toBeVisible()
   expect(await img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(2)
+  await p2.getByRole('button', { name: 'Kép megnyitása: Ballagás' }).click()
+  await expect(page.getByRole('dialog').getByLabel('Év')).toHaveValue('1999')
+  await expect(page.getByRole('dialog').getByLabel('Leírás')).toHaveValue('Ballagás')
+  await page.keyboard.press('Escape')
   await expect(
     page.locator('.react-flow__node-person', { hasText: 'Próba Gyerek' }).locator('img'),
   ).toBeVisible()

@@ -28,3 +28,7 @@ export function searchPeople<T extends Pick<Person, 'name'>>(people: T[], query:
 
 /** Only absolute https links, for rendering note URLs as anchors. */
 export const noteLinks = (note: string): string[] => note.match(/https:\/\/[^\s]+/g) ?? []
+
+/** Ids ordered by name, Hungarian alphabet. */
+export const byName = (ids: string[], nameOf: (id: string) => string) =>
+  [...ids].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'hu'))

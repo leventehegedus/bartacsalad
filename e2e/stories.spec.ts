@@ -33,7 +33,7 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await panel.getByRole('tab', { name: 'Galéria' }).click()
   await expect(panel.getByText('Még nincs kép')).toBeVisible()
   await panel.getByRole('tab', { name: 'Történetek' }).click()
-  await panel.getByRole('button', { name: 'Kép megnyitása: 1975' }).click()
+  await panel.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
   const dialog = page.getByRole('dialog')
   for (const [q, name] of [
     ['minta gyula', /Minta Gyula/],
@@ -44,13 +44,19 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
     await expect(dialog.getByRole('listitem').filter({ hasText: name })).toBeVisible()
   }
   await page.keyboard.press('Escape')
+  // in the gallery the story's photo carries the story's date, which is not edited there
   await panel.getByRole('tab', { name: 'Galéria' }).click()
-  await expect(panel.getByLabel('Év', { exact: true })).toHaveValue('1975')
+  await panel.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
+  await expect(dialog.getByRole('heading', { name: '1975.06.12' })).toBeVisible()
+  await expect(dialog.getByLabel('Év', { exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   // the tagged person sees it too; names only, the birth date is a hover hint
   await open('minta éva', /Minta Éva/)
   await panel.getByRole('tab', { name: 'Galéria' }).click()
-  await expect(panel.locator('li[title="1940.03.02"]')).toHaveText(/^Minta Gyula/)
+  await panel.getByRole('button', { name: /^Kép megnyitása/ }).click()
+  await expect(dialog.locator('li[title="1940.03.02"]')).toHaveText(/^Minta Gyula/)
+  await page.keyboard.press('Escape')
   await panel.getByRole('button', { name: 'Bezárás' }).click()
 
   // timeline: stories and photos only when switched on

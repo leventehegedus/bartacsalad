@@ -1,4 +1,5 @@
-import type { Photo } from '../../shared/schemas.js'
+import type { Photo, Story } from '../../shared/schemas.js'
+import { formatStoryDate } from './dates.js'
 
 export const FULL_MAX = 2400
 export const THUMB_MAX = 320
@@ -35,3 +36,9 @@ export const isHeic = (f: { type: string; name: string }) =>
 export const isAcceptedFile = (f: { type: string; name: string }) =>
   ACCEPTED_TYPES.includes(f.type) || isHeic(f)
 export const photoUrl = (id: string, size: 'thumb' | 'full') => `/api/photos/${id}/file?size=${size}`
+
+/** A story's photo shows the story's full date; other photos only their year. Empty when unknown. */
+export function photoDate(photo: Pick<Photo, 'year' | 'storyId'>, stories: Story[] = []): string {
+  const st = photo.storyId ? stories.find((s) => s.id === photo.storyId) : undefined
+  return st ? formatStoryDate(st) : (photo.year?.toString() ?? '')
+}

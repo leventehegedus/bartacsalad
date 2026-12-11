@@ -1,4 +1,4 @@
-import { BookOpen, ImageIcon } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, BookOpen, ImageIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Person, Photo, Story, Union } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
@@ -8,8 +8,8 @@ import { sexClass } from '@/features/canvas/sexClass'
 import { parentsOf } from '@/lib/graph'
 import { formatStoryDate } from '@/lib/dates'
 import { nameLookup } from '@/lib/people'
-import { photoUrl, sortPhotos } from '@/lib/photos'
-import { timelineGroups, withEvents } from '@/lib/timeline'
+import { photoDate, photoUrl, sortPhotos } from '@/lib/photos'
+import { newestFirst, timelineGroups, withEvents } from '@/lib/timeline'
 import { Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks } from '../search/PeoplePicker'
 import { StoryCard } from '../stories/StoriesTab'
@@ -30,6 +30,7 @@ type Event = { kind: 'story'; story: Story } | { kind: 'photo'; photo: Photo }
 
 export function TimelineView({ people, unions, stories, photos, only, selectedId, onSelect }: Props) {
   const [show, setShow] = useState({ stories: false, photos: false })
+  const [newest, setNewest] = useState(false)
   const groups = useMemo(() => {
     const all = timelineGroups(people, unions)
     const shown = (ids: string[]) => !only || ids.some((id) => only.has(id))
@@ -50,8 +51,8 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
         : all,
       events,
     )
-    return sections
-  }, [people, unions, stories, photos, only, show])
+    return newest ? newestFirst(sections) : sections
+  }, [people, unions, stories, photos, only, show, newest])
   const nameOfPerson = useMemo(() => nameLookup(people, hu.tree.untitled), [people])
   const photosByStory = useMemo(() => {
     const m = new Map<string, Photo[]>()
@@ -75,8 +76,12 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
     })
   return (
     <div ref={root} className={cn('h-full overflow-y-auto', selectedId && 'pb-[52svh] md:pr-96 md:pb-0')}>
-      <section aria-label={hu.timeline.title} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-        <div role="group" aria-label={hu.timeline.show} className="mb-6 flex flex-wrap items-center gap-2">
+      <section aria-label={hu.timeline.title} className="mx-auto max-w-3xl px-4 pb-6 sm:px-6">
+        <div
+          role="group"
+          aria-label={hu.timeline.show}
+          className="bg-background sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:-mx-6 sm:px-6"
+        >
           <span className="label-mono text-muted-foreground">{hu.timeline.show}</span>
           {(['stories', 'photos'] as const).map((k) => (
             <Button
@@ -91,6 +96,16 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
               {hu.timeline[k]}
             </Button>
           ))}
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            title={hu.timeline.order}
+            onClick={() => setNewest((n) => !n)}
+          >
+            {newest ? <ArrowDownWideNarrow aria-hidden /> : <ArrowUpNarrowWide aria-hidden />}
+            {newest ? hu.timeline.newestFirst : hu.timeline.oldestFirst}
+          </Button>
         </div>
         {groups.some((g) => g.rows.some((r) => r.kind === 'person' && r.entry.estimated)) && (
           <p className="text-muted-foreground mb-6 border border-dashed px-3 py-2 font-mono text-xs">
@@ -110,7 +125,7 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
                       key={row.event.kind === 'story' ? `s-${row.event.story.id}` : `p-${row.event.photo.id}`}
                       year={row.year}
                       event={row.event}
-                      ctx={{ people, photos, nameOf: nameOfPerson, onSelect }}
+                      ctx={{ people, photos, stories, nameOf: nameOfPerson, onSelect }}
                       storyPhotos={
                         (show.photos &&
                           row.event.kind === 'story' &&
@@ -226,7 +241,7 @@ function EventRow({
   return (
     <li className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]">
       <span className="text-muted-foreground self-center text-right font-mono text-xs">
-        {event.kind === 'story' ? formatStoryDate(event.story) : year}
+        {event.kind === 'story' ? formatStoryDate(event.story) : photoDate(event.photo, ctx.stories) || year}
       </span>
       <div className="flex items-start gap-3 border-l py-2 pl-4">
         {event.kind === 'story' ? (
