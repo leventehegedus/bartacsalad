@@ -43,3 +43,43 @@ export function relativePosition(kind: RelativeKind, anchor: Point, occupied: Po
       return round(findFreeSlot(anchor, occupied, 'right'))
   }
 }
+
+export const GRID = 20
+
+/** True when two cards placed at `a` and `b` would cover each other (touching edges is fine). */
+export const cardsOverlap = (a: Point, b: Point) =>
+  Math.abs(a.x - b.x) < NODE_W && Math.abs(a.y - b.y) < NODE_H
+
+/**
+ * Snaps dragged cards to the canvas grid. The first card lands on a grid point and the others keep
+ * their distance to it, so a dragged group keeps its shape. If any card would cover one of `others`
+ * (the cards that are not being dragged), the nearest grid offset where none does is used instead.
+ * Returns null only when nothing is free within `maxRings` grid cells.
+ */
+export function snapToFreeCells(raw: Point[], others: Point[], maxRings = 40): Point[] | null {
+  const first = raw[0]
+  if (!first) return []
+  const baseX = Math.round(first.x / GRID) * GRID - first.x
+  const baseY = Math.round(first.y / GRID) * GRID - first.y
+  const at = (dx: number, dy: number) =>
+    raw.map((p) => ({ x: p.x + baseX + dx * GRID, y: p.y + baseY + dy * GRID }))
+  const free = (cards: Point[]) => cards.every((c) => !others.some((o) => cardsOverlap(o, c)))
+  for (let r = 0; r <= maxRings; r++) {
+    let best: Point[] | null = null
+    let bestD = Infinity
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+        const d = (baseX + dx * GRID) ** 2 + (baseY + dy * GRID) ** 2
+        if (d >= bestD) continue
+        const cards = at(dx, dy)
+        if (free(cards)) {
+          best = cards
+          bestD = d
+        }
+      }
+    }
+    if (best) return best
+  }
+  return null
+}
