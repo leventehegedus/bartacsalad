@@ -43,3 +43,36 @@ export function relativePosition(kind: RelativeKind, anchor: Point, occupied: Po
       return round(findFreeSlot(anchor, occupied, 'right'))
   }
 }
+
+export const GRID = 20
+
+/** True when two cards placed at `a` and `b` would cover each other (touching edges is fine). */
+export const cardsOverlap = (a: Point, b: Point) =>
+  Math.abs(a.x - b.x) < NODE_W && Math.abs(a.y - b.y) < NODE_H
+
+/**
+ * Snaps a dragged card to the canvas grid. If that cell would cover another card, the nearest free
+ * grid cell is used instead. Returns null only when nothing is free within `maxRings` cells.
+ */
+export function snapToFreeCell(raw: Point, others: Point[], maxRings = 40): Point | null {
+  const cx = Math.round(raw.x / GRID)
+  const cy = Math.round(raw.y / GRID)
+  const free = (p: Point) => !others.some((o) => cardsOverlap(o, p))
+  for (let r = 0; r <= maxRings; r++) {
+    let best: Point | null = null
+    let bestD = Infinity
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+        const p = { x: (cx + dx) * GRID, y: (cy + dy) * GRID }
+        const d = (p.x - raw.x) ** 2 + (p.y - raw.y) ** 2
+        if (d < bestD && free(p)) {
+          best = p
+          bestD = d
+        }
+      }
+    }
+    if (best) return best
+  }
+  return null
+}

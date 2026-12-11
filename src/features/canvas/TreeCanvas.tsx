@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Person, Tree } from '@shared/schemas'
 import { hu } from '@/content/hu'
 import { buildFlow } from '@/lib/flow'
-import { NODE_H, NODE_W } from '@/lib/placement'
+import { GRID, NODE_H, NODE_W, snapToFreeCell } from '@/lib/placement'
 import { PersonNode, UnionNode } from './nodes'
 import { useEdit } from '../edit/EditProvider'
 import { relativePosition } from '@/lib/placement'
@@ -36,6 +36,12 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
     [people, tree.unions, selectedId],
   )
   const rf = useReactFlow()
+  /** Grid-snapped, overlap-free position for a card being dragged; null when nowhere is free. */
+  const snap = (id: string, x: number, y: number) =>
+    snapToFreeCell(
+      { x, y },
+      allPeople.filter((p) => p.id !== id),
+    )
   const byId = useMemo(() => new Map<string, Person>(tree.people.map((p) => [p.id, p])), [tree.people])
 
   useEffect(() => {
@@ -82,19 +88,20 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
         proOptions={{ hideAttribution: true }}
         onNodesChange={(changes) => {
           for (const c of changes)
-            if (c.type === 'position' && c.position && c.dragging)
-              setDrag({ id: c.id, x: c.position.x, y: c.position.y })
+            if (c.type === 'position' && c.position && c.dragging) {
+              const s = snap(c.id, c.position.x, c.position.y)
+              if (s) setDrag({ id: c.id, x: s.x, y: s.y })
+            }
         }}
         onNodeDragStop={(_, n) => {
-          const x = Math.round(n.position.x)
-          const y = Math.round(n.position.y)
+          const s = snap(n.id, n.position.x, n.position.y)
           setDrag(null)
-          void run(() => ops.patchPerson(n.id, { x, y }))
+          if (s) void run(() => ops.patchPerson(n.id, { x: s.x, y: s.y }))
         }}
         onNodeClick={(_, n) => n.type === 'person' && onSelect(n.id)}
         onPaneClick={() => onSelect(null)}
       >
-        <Background />
+        <Background gap={GRID} />
         <Controls showInteractive={false} />
         <MiniMap
           pannable
