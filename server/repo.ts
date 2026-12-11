@@ -455,7 +455,7 @@ export async function updatePhoto(
       : await tx.select(photoCols).from(photo).where(eq(photo.id, id))
     if (!row) throw new AppError(404, 'not_found')
     const tagged = people
-      ? await replaceTags(tx, row.personId, people, {
+      ? await replaceTags(tx, null, people, {
           clear: () => tx.delete(photoPerson).where(eq(photoPerson.photoId, id)),
           add: (ids) => tx.insert(photoPerson).values(ids.map((personId) => ({ photoId: id, personId }))),
         })
@@ -482,10 +482,13 @@ export async function deletePhoto(db: Db, id: string): Promise<string[]> {
 
 // ---------- stories ----------
 
-/** Replaces the people tagged on a story or photo; the owner and duplicates are dropped. */
+/**
+ * Replaces the people tagged on a story or photo; duplicates are dropped, and so is `ownerId`
+ * when given (a story's owner is always part of it; a photo's owner is in it only if tagged).
+ */
 async function replaceTags(
   db: Db,
-  ownerId: string,
+  ownerId: string | null,
   ids: string[],
   to: { clear: () => Promise<unknown>; add: (people: string[]) => Promise<unknown> },
 ): Promise<string[]> {

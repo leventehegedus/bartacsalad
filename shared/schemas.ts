@@ -103,7 +103,7 @@ export const photoPatchInput = z.object({
   year: z.int().min(1800).max(new Date().getFullYear()).nullable().optional(),
   description: str(2_000).optional(),
   position: z.int().min(0).optional(),
-  /** Other people in the photo (the owner is ignored here). */
+  /** Who is in the photo; the owner too only when listed. */
   people: z.array(str(100)).max(50).optional(),
 })
 

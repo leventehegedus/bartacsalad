@@ -400,7 +400,7 @@ describe('photos', () => {
     const tree = await json<Tree>(await call('GET', '/tree'))
     expect(tree.people.find((p) => p.id === me)?.profilePhotoId).toBeNull()
   })
-  it('tags people on a photo; it shows in the tree with the tags', async () => {
+  it('tags people on a photo, the owner included; it shows in the tree with the tags', async () => {
     const { call, me, reg } = await setup()
     const sis = (await json<Person>(await call('POST', '/people', { name: 'Nővér' }))).id
     const ph = await json<Ph>(await call('POST', `/people/${me}/photos`, reg))
@@ -408,12 +408,12 @@ describe('photos', () => {
     const tagged = await json<Ph & { people: string[] }>(
       await call('PATCH', `/photos/${ph.id}`, { people: [sis, me, sis] }),
     )
-    expect(tagged.people).toEqual([sis])
+    expect(tagged.people).toEqual([sis, me]) // the owner is in it only when tagged
     expect(
       (await json<Ph & { people: string[] }>(await call('PATCH', `/photos/${ph.id}`, { year: 2000 }))).people,
-    ).toEqual([sis])
+    ).toEqual([sis, me])
     const tree = await json<Tree>(await call('GET', '/tree'))
-    expect(tree.photos).toMatchObject([{ id: ph.id, people: [sis], storyId: null }])
+    expect(tree.photos).toMatchObject([{ id: ph.id, people: [sis, me], storyId: null }])
   })
   it('attaches photos to a story of the same person; deleting the story deletes them', async () => {
     const { call, me, reg, deleted } = await setup()

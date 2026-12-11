@@ -24,6 +24,12 @@ export function parseYear(text: string, now = new Date()): number | null | undef
   return y >= 1800 && y <= now.getFullYear() ? y : undefined
 }
 
+/** A person's gallery: their own photos outside stories, plus every photo they are tagged on. */
+export const galleryPhotos = <T extends Pick<Photo, 'personId' | 'storyId' | 'people'>>(
+  photos: T[],
+  personId: string,
+) => photos.filter((ph) => (ph.personId === personId && !ph.storyId) || ph.people.includes(personId))
+
 export const isHeic = (f: { type: string; name: string }) =>
   /image\/hei[cf]/.test(f.type) || /\.hei[cf]$/i.test(f.name)
 export const isAcceptedFile = (f: { type: string; name: string }) =>

@@ -58,7 +58,8 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // an open dialog or menu handles its own Escape (and marks it handled): keep the panel open
+      if (e.key !== 'Escape' || e.defaultPrevented) return
       onSelect(null)
       setPicked(new Set())
       setLasso(false)

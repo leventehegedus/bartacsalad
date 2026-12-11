@@ -144,7 +144,6 @@ function PhotoCard({
     parsedYear !== photo.year || desc !== photo.description || tagged.join() !== photo.people.join()
   const isProfile = person.profilePhotoId === photo.id
   const isOwner = photo.personId === person.id
-  const everyone = [photo.personId, ...photo.people]
   if (!canEdit)
     return (
       <li className="rounded-ui flex flex-col gap-1 border p-2">
@@ -163,13 +162,16 @@ function PhotoCard({
         </button>
         <span className="text-sm font-medium">{photo.year ?? hu.photos.unknownYear}</span>
         {photo.description && <span className="text-sm">{photo.description}</span>}
-        <PeopleLinks
-          ids={everyone}
-          currentId={person.id}
-          people={ctx.people}
-          nameOf={ctx.nameOf}
-          onSelect={ctx.onSelect}
-        />
+        {photo.people.length > 0 && (
+          <PeopleLinks
+            ids={photo.people}
+            label={hu.photos.people}
+            currentId={person.id}
+            people={ctx.people}
+            nameOf={ctx.nameOf}
+            onSelect={ctx.onSelect}
+          />
+        )}
       </li>
     )
   const save = () =>
@@ -212,15 +214,11 @@ function PhotoCard({
         <Label htmlFor={`pd-${photo.id}`}>{hu.photos.description}</Label>
         <Input id={`pd-${photo.id}`} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </div>
-      {!isOwner && (
-        <PeopleLinks ids={[photo.personId]} people={ctx.people} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
-      )}
       <PeoplePicker
         label={hu.photos.people}
         people={ctx.people}
         value={tagged}
         onChange={setTagged}
-        exclude={photo.personId}
         nameOf={ctx.nameOf}
       />
       <div className="flex flex-wrap gap-1">
@@ -294,7 +292,6 @@ function PhotoPeople({ photo, ctx, onLeave }: { photo: Photo; ctx: PeopleCtx; on
       label={hu.photos.people}
       people={ctx.people}
       value={photo.people}
-      exclude={photo.personId}
       nameOf={ctx.nameOf}
       onChange={(people) =>
         void run(async () => {

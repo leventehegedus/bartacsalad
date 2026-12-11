@@ -241,7 +241,7 @@ describe('relativePosition', () => {
   })
 })
 
-import { fitWithin, isAcceptedFile, parseYear, sortPhotos } from './photos.js'
+import { fitWithin, galleryPhotos, isAcceptedFile, parseYear, sortPhotos } from './photos.js'
 
 describe('photo helpers', () => {
   it('fits within the longest side without upscaling', () => {
@@ -463,5 +463,24 @@ describe('parseStoryDate', () => {
     expect(formatStoryDate({ year: 1975, month: 6, day: 2 })).toBe('1975.06.02')
     expect(formatStoryDate({ year: 1975, month: 6, day: null })).toBe('1975.06')
     expect(formatStoryDate({ year: null, month: null, day: null })).toBe('')
+  })
+})
+
+describe('galleryPhotos', () => {
+  it('keeps own photos outside stories and photos the person is tagged on', () => {
+    const ph = (id: string, personId: string, storyId: string | null, people: string[]) => ({
+      id,
+      personId,
+      storyId,
+      people,
+    })
+    const photos = [
+      ph('own', 'me', null, []),
+      ph('own-story-untagged', 'me', 's1', ['sis']),
+      ph('own-story-tagged', 'me', 's1', ['me']),
+      ph('other-tagged', 'sis', null, ['me']),
+      ph('other', 'sis', null, []),
+    ]
+    expect(galleryPhotos(photos, 'me').map((p) => p.id)).toEqual(['own', 'own-story-tagged', 'other-tagged'])
   })
 })

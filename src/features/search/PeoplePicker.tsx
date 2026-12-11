@@ -18,8 +18,8 @@ export function PeoplePicker({
   people: Person[]
   value: string[]
   onChange: (ids: string[]) => void
-  /** Not offered (the owner of the story or photo). */
-  exclude: string
+  /** Not offered (the owner of a story). */
+  exclude?: string
   nameOf: (id: string) => string
 }) {
   return (

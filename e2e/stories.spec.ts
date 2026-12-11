@@ -29,21 +29,28 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await panel.locator('input[type=file]').setInputFiles({ name: 'k.png', mimeType: 'image/png', buffer: png })
   await expect(panel.getByRole('button', { name: /^Kép megnyitása/ })).toBeVisible()
 
-  // the photo is in the gallery with the story's year; tag another person on it
+  // the story's photo is not in the owner's gallery until he is tagged on it
   await panel.getByRole('tab', { name: 'Galéria' }).click()
-  await expect(panel.getByLabel('Év')).toHaveValue('1975')
-  await panel.getByRole('combobox', { name: 'Családtag hozzáadása' }).fill('minta éva')
-  await panel.getByRole('option', { name: /Minta Éva/ }).click()
-  await panel.getByRole('button', { name: 'Mentés' }).click()
-  await expect(page.getByRole('status')).toHaveText('Elmentve')
+  await expect(panel.getByText('Még nincs kép')).toBeVisible()
+  await panel.getByRole('tab', { name: 'Történetek' }).click()
+  await panel.getByRole('button', { name: 'Kép megnyitása: 1975' }).click()
+  const dialog = page.getByRole('dialog')
+  for (const [q, name] of [
+    ['minta gyula', /Minta Gyula/],
+    ['minta éva', /Minta Éva/],
+  ] as const) {
+    await dialog.getByRole('combobox', { name: 'Családtag hozzáadása' }).fill(q)
+    await page.getByRole('option', { name }).click()
+    await expect(dialog.getByRole('listitem').filter({ hasText: name })).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await panel.getByRole('tab', { name: 'Galéria' }).click()
+  await expect(panel.getByLabel('Év', { exact: true })).toHaveValue('1975')
 
-  // the tagged person sees the photo in her gallery, with a link back to its owner
+  // the tagged person sees it too; names only, the birth date is a hover hint
   await open('minta éva', /Minta Éva/)
   await panel.getByRole('tab', { name: 'Galéria' }).click()
-  // only the name shows; the birth date is a hover hint
-  const owner = panel.getByRole('button', { name: 'Minta Gyula', exact: true })
-  await expect(owner).toBeVisible()
-  await expect(owner).toHaveAttribute('title', '1940.03.02')
+  await expect(panel.locator('li[title="1940.03.02"]')).toHaveText(/^Minta Gyula/)
   await panel.getByRole('button', { name: 'Bezárás' }).click()
 
   // timeline: stories and photos only when switched on
@@ -54,7 +61,6 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await expect(page.getByRole('button', { name: 'Közös kirándulás' })).toBeVisible()
   await expect(page.getByText('Egész nap esett.')).toHaveCount(0)
   await page.getByRole('button', { name: 'Közös kirándulás' }).click()
-  const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Egész nap esett.')
   // the story can be edited right here
   await dialog.getByRole('button', { name: 'Szerkesztés' }).click()
@@ -64,14 +70,18 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Kirándulás a Balatonon' })).toBeVisible()
 
-  // photos: open one and tag who is in it
+  // photos switched on: the story's photo sits under the story, not on a row of its own
   await page.getByRole('button', { name: 'Képek' }).click()
-  await expect(page.getByRole('img', { name: 'Kép' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Kép megnyitása: 1975' })).toHaveCount(1)
   await page.getByRole('button', { name: 'Kép megnyitása: 1975' }).click()
   await dialog.getByRole('combobox', { name: 'Családtag hozzáadása' }).fill('minta péter')
   await page.getByRole('option', { name: /Minta Péter/ }).click()
   await expect(dialog.getByRole('listitem').filter({ hasText: 'Minta Péter' })).toBeVisible()
   await page.keyboard.press('Escape')
+
+  // stories off: the photo gets its own row, with no names on it
+  await page.getByRole('button', { name: 'Történetek' }).click()
   const photoRow = page.getByRole('listitem').filter({ has: page.getByRole('img', { name: 'Kép' }) })
-  await expect(photoRow.getByRole('button', { name: 'Minta Péter', exact: true })).toBeVisible()
+  await expect(photoRow).toHaveCount(1)
+  await expect(photoRow).not.toContainText('Minta')
 })

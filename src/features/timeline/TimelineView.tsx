@@ -8,7 +8,7 @@ import { sexClass } from '@/features/canvas/sexClass'
 import { parentsOf } from '@/lib/graph'
 import { formatStoryDate } from '@/lib/dates'
 import { nameLookup } from '@/lib/people'
-import { photoUrl } from '@/lib/photos'
+import { photoUrl, sortPhotos } from '@/lib/photos'
 import { timelineGroups, withEvents } from '@/lib/timeline'
 import { Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks } from '../search/PeoplePicker'
@@ -33,12 +33,13 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
   const groups = useMemo(() => {
     const all = timelineGroups(people, unions)
     const shown = (ids: string[]) => !only || ids.some((id) => only.has(id))
+    const shownStories = show.stories ? stories.filter((s) => shown([s.personId, ...s.people])) : []
+    const inShownStory = new Set(shownStories.map((s) => s.id))
     const events: { year: number | null; event: Event }[] = [
-      ...(show.stories ? stories : [])
-        .filter((s) => shown([s.personId, ...s.people]))
-        .map((story) => ({ year: story.year, event: { kind: 'story' as const, story } })),
+      ...shownStories.map((story) => ({ year: story.year, event: { kind: 'story' as const, story } })),
+      // a shown story's photos sit under the story, not on rows of their own
       ...(show.photos ? photos : [])
-        .filter((p) => shown([p.personId, ...p.people]))
+        .filter((p) => !(p.storyId && inShownStory.has(p.storyId)) && shown([p.personId, ...p.people]))
         .map((photo) => ({ year: photo.year, event: { kind: 'photo' as const, photo } })),
     ]
     const sections = withEvents(
@@ -52,6 +53,11 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
     return sections
   }, [people, unions, stories, photos, only, show])
   const nameOfPerson = useMemo(() => nameLookup(people, hu.tree.untitled), [people])
+  const photosByStory = useMemo(() => {
+    const m = new Map<string, Photo[]>()
+    for (const ph of sortPhotos(photos)) if (ph.storyId) m.set(ph.storyId, [...(m.get(ph.storyId) ?? []), ph])
+    return m
+  }, [photos])
   // Parent link: select, then (after the render that opens the panel) scroll to the parent's row.
   const root = useRef<HTMLDivElement>(null)
   const [jump, setJump] = useState<{ id: string } | null>(null)
@@ -105,6 +111,12 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
                       year={row.year}
                       event={row.event}
                       ctx={{ people, photos, nameOf: nameOfPerson, onSelect }}
+                      storyPhotos={
+                        (show.photos &&
+                          row.event.kind === 'story' &&
+                          photosByStory.get(row.event.story.id)) ||
+                        []
+                      }
                     />
                   )
                 const { person: p, estimated } = row.entry
@@ -201,16 +213,16 @@ function EventRow({
   year,
   event,
   ctx,
+  storyPhotos,
 }: {
   year: number
   event: Event
   ctx: PeopleCtx & { photos: Photo[] }
+  /** Thumbnails under a story (when photos are switched on). */
+  storyPhotos: Photo[]
 }) {
   const [open, setOpen] = useState(false)
-  const ids =
-    event.kind === 'story'
-      ? [event.story.personId, ...event.story.people]
-      : [event.photo.personId, ...event.photo.people]
+  const [viewing, setViewing] = useState<number | null>(null)
   return (
     <li className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]">
       <span className="text-muted-foreground self-center text-right font-mono text-xs">
@@ -222,7 +234,7 @@ function EventRow({
         ) : (
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => setViewing(0)}
             aria-label={`${hu.photos.open}: ${event.photo.description || year}`}
             className="rounded-ui shrink-0 overflow-hidden"
           >
@@ -236,28 +248,53 @@ function EventRow({
         )}
         <span className="flex min-w-0 flex-col gap-1">
           {event.kind === 'story' ? (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              title={hu.stories.open}
-              className="text-left text-sm font-medium break-words underline-offset-2 hover:underline"
-            >
-              {event.story.title}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                title={hu.stories.open}
+                className="text-left text-sm font-medium break-words underline-offset-2 hover:underline"
+              >
+                {event.story.title}
+              </button>
+              {storyPhotos.length > 0 && (
+                <span className="flex flex-wrap gap-1">
+                  {storyPhotos.map((ph, i) => (
+                    <button
+                      key={ph.id}
+                      type="button"
+                      onClick={() => setViewing(i)}
+                      aria-label={`${hu.photos.open}: ${ph.description || ph.year || ''}`}
+                      className="rounded-ui overflow-hidden"
+                    >
+                      <img
+                        src={photoUrl(ph.id, 'thumb')}
+                        alt={ph.description || hu.timeline.photo}
+                        loading="lazy"
+                        className="size-16 object-cover"
+                      />
+                    </button>
+                  ))}
+                </span>
+              )}
+              <PeopleLinks
+                ids={[event.story.personId, ...event.story.people]}
+                people={ctx.people}
+                nameOf={ctx.nameOf}
+                onSelect={ctx.onSelect}
+              />
+            </>
           ) : (
             event.photo.description && <span className="text-sm">{event.photo.description}</span>
           )}
-          <PeopleLinks ids={ids} people={ctx.people} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
         </span>
       </div>
-      {event.kind === 'photo' && (
-        <Viewer
-          photos={[event.photo]}
-          index={open ? 0 : null}
-          onIndex={(i) => setOpen(i !== null)}
-          ctx={ctx}
-        />
-      )}
+      <Viewer
+        photos={event.kind === 'photo' ? [event.photo] : storyPhotos}
+        index={viewing}
+        onIndex={setViewing}
+        ctx={ctx}
+      />
       {event.kind === 'story' && (
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">

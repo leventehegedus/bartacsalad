@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hu } from '@/content/hu'
 import { nameLookup } from '@/lib/people'
+import { galleryPhotos } from '@/lib/photos'
 import { PhotosTab } from '../photos/PhotosTab'
 import { StoriesTab } from '../stories/StoriesTab'
 import { DataTab } from './DataTab'
@@ -94,7 +95,7 @@ export function PersonPanel({
           <TabsContent value="photos">
             <PhotosTab
               person={p}
-              photos={tree.photos.filter((ph) => ph.personId === p.id || ph.people.includes(p.id))}
+              photos={galleryPhotos(tree.photos, p.id)}
               ctx={{ people: tree.people, nameOf, onSelect }}
             />
           </TabsContent>
