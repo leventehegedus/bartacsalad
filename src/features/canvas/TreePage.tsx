@@ -15,6 +15,10 @@ import { SearchBox } from '@/features/search/SearchBox'
 import { api } from '@/lib/api'
 import { familyLine, restrictTree } from '@/lib/lineage'
 import { TimelineView } from '@/features/timeline/TimelineView'
+import { goBack, navigate, usePath } from '@/features/routing/router'
+import { StoryPage } from '@/features/stories/StoryPage'
+import { nameLookup } from '@/lib/people'
+import { HOME, parseRoute, routePath, type Route } from '@/lib/route'
 import { TreeCanvas } from './TreeCanvas'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -30,9 +34,22 @@ function TreeView() {
   const { undo, canUndo, run, ops, canEdit } = useEdit()
   const tree = useQuery({ queryKey: ['tree'], queryFn: () => api('GET', '/tree', treeSchema) })
   const logout = useLogout()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const path = usePath()
+  const route = useMemo(() => parseRoute(path), [path])
+  // The page under a story: the last view/person route, home when a story was opened directly.
+  const [base, setBase] = useState<Route>(() => (route.storyId ? HOME : route))
+  if (!route.storyId && routePath(route) !== routePath(base)) setBase(route)
+  const { view, personId: selectedId } = base
+  const go = useCallback((r: Partial<Route>) => navigate(routePath({ ...base, ...r, storyId: null })), [base])
+  // Escape or a click on the canvas must not leave an open story page.
+  const select = useCallback(
+    (id: string | null) => {
+      if (!route.storyId) go({ personId: id })
+    },
+    [route.storyId, go],
+  )
+  const setView = (v: Route['view']) => go({ view: v })
   const [focusTick, setFocusTick] = useState(0)
-  const [view, setView] = useState<'tree' | 'timeline'>('tree')
   // "Only this person's family": self, ancestors, descendants, siblings and their partners, in both views.
   const [lineOf, setLineOf] = useState<string | null>(null)
   const lineOwner = tree.data?.people.find((p) => p.id === lineOf)
@@ -47,10 +64,16 @@ function TreeView() {
   const pick = useCallback(
     (id: string) => {
       if (line && !line.has(id)) setLineOf(null) // someone outside the line: show everyone again
-      setSelectedId(id)
+      go({ personId: id })
       setFocusTick((t) => t + 1)
     },
-    [line],
+    [line, go],
+  )
+  const story = route.storyId ? tree.data?.stories.find((st) => st.id === route.storyId) : undefined
+  const nameOf = useMemo(() => nameLookup(tree.data?.people ?? [], hu.tree.untitled), [tree.data])
+  const closeStory = useCallback(
+    () => goBack(routePath({ ...base, personId: base.personId ?? story?.personId ?? null })),
+    [base, story],
   )
 
   return (
@@ -175,7 +198,7 @@ function TreeView() {
                 tree={shown}
                 allPeople={tree.data.people}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={select}
                 focusTick={focusTick}
                 onNewPerson={pick}
               />
@@ -187,15 +210,15 @@ function TreeView() {
                 photos={tree.data.photos}
                 only={line}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={select}
               />
             )}
             {selectedId && (
               <PersonPanel
                 tree={tree.data}
                 personId={selectedId}
-                onSelect={(id) => (id ? pick(id) : setSelectedId(null))}
-                onClose={() => setSelectedId(null)}
+                onSelect={(id) => (id ? pick(id) : select(null))}
+                onClose={() => select(null)}
                 lineActive={lineOf === selectedId}
                 onShowLine={() => setLineOf(selectedId)}
               />
@@ -203,6 +226,19 @@ function TreeView() {
           </ReactFlowProvider>
         )}
       </main>
+      {route.storyId && tree.data && (
+        <StoryPage
+          story={story}
+          ctx={{
+            people: tree.data.people,
+            photos: tree.data.photos,
+            stories: tree.data.stories,
+            nameOf,
+            onSelect: pick,
+          }}
+          onClose={closeStory}
+        />
+      )}
     </div>
   )
 }

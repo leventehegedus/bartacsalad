@@ -18,7 +18,9 @@ import { hu } from '@/content/hu'
 import { api } from '@/lib/api'
 import { formatStoryDate, parseStoryDate, type StoryDate } from '@/lib/dates'
 import { photoUrl, sortPhotos } from '@/lib/photos'
+import { storyPath } from '@/lib/route'
 import { excerpt } from '@/lib/text'
+import { Link } from '../routing/Link'
 import { useEdit } from '../edit/EditProvider'
 import { Uploader, Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks, PeoplePicker } from '../search/PeoplePicker'
@@ -187,8 +189,8 @@ export function StoryView({
   )
 }
 
-/** A story with its edit, delete and photo upload controls; used in profiles and the timeline. */
-export function StoryCard({ story, ctx }: { story: Story; ctx: CardCtx }) {
+/** A story with its edit, delete and photo upload controls; the body of the story page. */
+export function StoryCard({ story, ctx, onDeleted }: { story: Story; ctx: CardCtx; onDeleted?: () => void }) {
   const { run, canEdit } = useEdit()
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -244,7 +246,7 @@ export function StoryCard({ story, ctx }: { story: Story; ctx: CardCtx }) {
               variant="destructive"
               onClick={() => {
                 setConfirming(false)
-                void call('DELETE')
+                void call('DELETE').then((ok) => ok && onDeleted?.())
               }}
             >
               {hu.stories.delete}
@@ -256,52 +258,18 @@ export function StoryCard({ story, ctx }: { story: Story; ctx: CardCtx }) {
   )
 }
 
-/** The whole story, editable, in a large centred dialog; a name link closes it first. */
-export function StoryDialog({
-  story,
-  ctx,
-  open,
-  onOpenChange,
-}: {
-  story: Story
-  ctx: CardCtx
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92svh] overflow-y-auto p-6 sm:max-w-[min(96vw,56rem)]">
-        <DialogTitle className="sr-only">{story.title}</DialogTitle>
-        <DialogDescription className="sr-only">{hu.timeline.story}</DialogDescription>
-        <StoryCard
-          story={story}
-          ctx={{
-            ...ctx,
-            onSelect: (id) => {
-              onOpenChange(false)
-              ctx.onSelect(id)
-            },
-          }}
-        />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/** A story in the profile list: title, date, a short preview and names; a click opens the whole story. */
+/** A story in the profile list: title, date, a short preview and names; a click opens the story's page. */
 function StorySummary({ story, ctx }: { story: Story; ctx: CardCtx }) {
-  const [open, setOpen] = useState(false)
   return (
     <div className="flex flex-col gap-1">
       <h3 className="text-lg leading-tight font-medium break-words">
-        <button
-          type="button"
+        <Link
+          to={storyPath(story.id)}
           title={hu.stories.open}
-          className="text-left underline-offset-2 after:absolute after:inset-0 hover:underline"
-          onClick={() => setOpen(true)}
+          className="underline-offset-2 after:absolute after:inset-0 hover:underline"
         >
           {story.title}
-        </button>
+        </Link>
       </h3>
       <span className="text-muted-foreground font-mono text-xs">
         {formatStoryDate(story) || hu.stories.unknownYear}
@@ -314,7 +282,6 @@ function StorySummary({ story, ctx }: { story: Story; ctx: CardCtx }) {
         nameOf={ctx.nameOf}
         onSelect={ctx.onSelect}
       />
-      <StoryDialog story={story} ctx={ctx} open={open} onOpenChange={setOpen} />
     </div>
   )
 }

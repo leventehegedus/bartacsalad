@@ -8,11 +8,12 @@ import { parentsOf } from '@/lib/graph'
 import { formatStoryDate } from '@/lib/dates'
 import { nameLookup } from '@/lib/people'
 import { photoDate, photoUrl, sortPhotos } from '@/lib/photos'
+import { storyPath } from '@/lib/route'
 import { excerpt } from '@/lib/text'
 import { newestFirst, timelineGroups, withEvents } from '@/lib/timeline'
 import { Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks } from '../search/PeoplePicker'
-import { StoryDialog } from '../stories/StoriesTab'
+import { Link } from '../routing/Link'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -236,7 +237,6 @@ function EventRow({
   /** Thumbnails under a story (when photos are switched on). */
   storyPhotos: Photo[]
 }) {
-  const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState<number | null>(null)
   return (
     <li className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]">
@@ -264,14 +264,13 @@ function EventRow({
         <span className="flex min-w-0 flex-col gap-1">
           {event.kind === 'story' ? (
             <>
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
+              <Link
+                to={storyPath(event.story.id)}
                 title={hu.stories.open}
-                className="text-left text-sm font-medium break-words underline-offset-2 hover:underline"
+                className="text-sm font-medium break-words underline-offset-2 hover:underline"
               >
                 {event.story.title}
-              </button>
+              </Link>
               {event.story.text && (
                 <span className="text-muted-foreground text-sm break-words">{excerpt(event.story.text)}</span>
               )}
@@ -313,9 +312,6 @@ function EventRow({
         onIndex={setViewing}
         ctx={ctx}
       />
-      {event.kind === 'story' && (
-        <StoryDialog story={event.story} ctx={ctx} open={open} onOpenChange={setOpen} />
-      )}
     </li>
   )
 }

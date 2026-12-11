@@ -26,24 +26,29 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await panel.getByRole('button', { name: 'Új történet' }).click()
   await expect(panel.getByRole('heading', { name: 'Közös kirándulás' })).toBeVisible()
   await expect(panel.getByText('1975.06.12')).toBeVisible()
-  // a click opens the whole story in a dialog; photos are uploaded there
-  await panel.getByRole('button', { name: 'Közös kirándulás' }).click()
+  // a click opens the story on its own page; photos are uploaded there
+  await panel.getByRole('link', { name: 'Közös kirándulás' }).click()
+  await expect(page).toHaveURL(/\/tortenet\/[^/]+$/)
+  const storyUrl = page.url()
+  const storyPage = page.getByRole('region').filter({ has: page.getByRole('button', { name: 'Vissza' }) })
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('button', { name: 'Kép feltöltése a történethez' })).toBeVisible()
-  await dialog
+  await expect(storyPage.getByRole('button', { name: 'Kép feltöltése a történethez' })).toBeVisible()
+  await storyPage
     .locator('input[type=file]')
     .setInputFiles({ name: 'k.png', mimeType: 'image/png', buffer: png })
   // the photo shows on top of the story and again in the grid at the bottom
-  await expect(dialog.getByRole('button', { name: /^Kép megnyitása/ })).toHaveCount(2)
-  await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  await expect(storyPage.getByRole('button', { name: /^Kép megnyitása/ })).toHaveCount(2)
+  // "Vissza" returns to the open profile
+  await storyPage.getByRole('button', { name: 'Vissza' }).click()
+  await expect(storyPage).toHaveCount(0)
+  await expect(page).toHaveURL(/\/szemely\/[^/]+$/)
 
   // the story's photo is not in the owner's gallery until he is tagged on it
   await panel.getByRole('tab', { name: 'Galéria' }).click()
   await expect(panel.getByText('Még nincs kép')).toBeVisible()
   await panel.getByRole('tab', { name: 'Történetek' }).click()
-  await panel.getByRole('button', { name: 'Közös kirándulás' }).click()
-  await dialog.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).first().click()
+  await panel.getByRole('link', { name: 'Közös kirándulás' }).click()
+  await storyPage.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).first().click()
   for (const [q, name] of [
     ['minta gyula', /Minta Gyula/],
     ['minta éva', /Minta Éva/],
@@ -52,10 +57,12 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
     await page.getByRole('option', { name }).click()
     await expect(dialog.getByRole('listitem').filter({ hasText: name })).toBeVisible()
   }
-  await page.keyboard.press('Escape') // the photo
-  await expect(dialog.getByRole('heading', { name: 'Közös kirándulás', level: 3 })).toBeVisible()
-  await page.keyboard.press('Escape') // the story
+  await page.keyboard.press('Escape') // the photo only
   await expect(dialog).toHaveCount(0)
+  await expect(storyPage.getByRole('heading', { name: 'Közös kirándulás', level: 3 })).toBeVisible()
+  await page.goBack() // the browser's back closes the story page too
+  await expect(storyPage).toHaveCount(0)
+  await expect(panel.getByRole('link', { name: 'Közös kirándulás' })).toBeVisible()
   // in the gallery the story's photo carries the story's date, which is not edited there
   await panel.getByRole('tab', { name: 'Galéria' }).click()
   await panel.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
@@ -75,18 +82,20 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await page.getByRole('button', { name: 'Idővonal' }).click()
   await expect(page.getByText('Közös kirándulás')).toHaveCount(0)
   await page.getByRole('button', { name: 'Történetek' }).click()
-  // title and a short preview on the timeline; the whole story opens in a dialog
-  await expect(page.getByRole('button', { name: 'Közös kirándulás' })).toBeVisible()
+  // title and a short preview on the timeline; the title opens the story's page
+  await expect(page.getByRole('link', { name: 'Közös kirándulás' })).toBeVisible()
   await expect(page.getByText('Egész nap esett.')).toBeVisible()
-  await page.getByRole('button', { name: 'Közös kirándulás' }).click()
-  await expect(dialog).toContainText('Egész nap esett.')
+  await page.getByRole('link', { name: 'Közös kirándulás' }).click()
+  await expect(storyPage).toContainText('Egész nap esett.')
   // the story can be edited right here
-  await dialog.getByRole('button', { name: 'Szerkesztés' }).click()
-  await dialog.getByLabel('Cím').fill('Kirándulás a Balatonon')
-  await dialog.getByRole('button', { name: 'Mentés' }).click()
-  await expect(dialog.getByRole('heading', { name: 'Kirándulás a Balatonon', level: 3 })).toBeVisible()
+  await storyPage.getByRole('button', { name: 'Szerkesztés' }).click()
+  await storyPage.getByLabel('Cím').fill('Kirándulás a Balatonon')
+  await storyPage.getByRole('button', { name: 'Mentés' }).click()
+  await expect(storyPage.getByRole('heading', { name: 'Kirándulás a Balatonon', level: 3 })).toBeVisible()
+  // Escape closes the page and returns to the timeline
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Kirándulás a Balatonon' })).toBeVisible()
+  await expect(page).toHaveURL(/\/idovonal$/)
+  await expect(page.getByRole('link', { name: 'Kirándulás a Balatonon' })).toBeVisible()
 
   // photos switched on: the story's photo sits under the story, not on a row of its own
   await page.getByRole('button', { name: 'Képek' }).click()
@@ -102,4 +111,10 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   const photoRow = page.getByRole('listitem').filter({ has: page.getByRole('img', { name: 'Kép' }) })
   await expect(photoRow).toHaveCount(1)
   await expect(photoRow).not.toContainText('Minta')
+
+  // opened directly, the story page closes to its owner's profile
+  await page.goto(storyUrl)
+  await expect(storyPage.getByRole('heading', { name: 'Kirándulás a Balatonon', level: 3 })).toBeVisible()
+  await storyPage.getByRole('button', { name: 'Vissza' }).click()
+  await expect(page.getByRole('complementary', { name: 'Minta Gyula' })).toBeVisible()
 })

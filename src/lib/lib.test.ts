@@ -585,3 +585,20 @@ describe('excerpt', () => {
     expect(excerpt('a'.repeat(158) + '  b')).toBe('a'.repeat(158) + '…')
   })
 })
+
+import { HOME, parseRoute, routePath, storyPath } from './route.js'
+
+describe('routes', () => {
+  it('round-trips every route', () => {
+    for (const path of ['/', '/idovonal', '/szemely/a%20b', '/idovonal/szemely/x', '/tortenet/s1'])
+      expect(routePath(parseRoute(path))).toBe(path)
+  })
+  it('reads the parts', () => {
+    expect(parseRoute('/idovonal/szemely/p1')).toEqual({ view: 'timeline', personId: 'p1', storyId: null })
+    expect(parseRoute(storyPath('s1'))).toEqual({ ...HOME, storyId: 's1' })
+  })
+  it('falls back to home on unknown or broken paths', () => {
+    for (const path of ['/valami', '/szemely', '/tortenet/a/b', '/szemely/%E0'])
+      expect(parseRoute(path)).toEqual(HOME)
+  })
+})
