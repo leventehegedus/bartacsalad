@@ -115,6 +115,20 @@ export const story = pgTable(
   (t) => [index('story_person_idx').on(t.personId)],
 )
 
+// Other family members a story is about; it shows up in their profile too.
+export const storyPerson = pgTable(
+  'story_person',
+  {
+    storyId: text('story_id')
+      .notNull()
+      .references(() => story.id, { onDelete: 'cascade' }),
+    personId: text('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.storyId, t.personId] }), index('story_person_person_idx').on(t.personId)],
+)
+
 export const loginAttempt = pgTable(
   'login_attempt',
   {

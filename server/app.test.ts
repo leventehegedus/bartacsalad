@@ -437,4 +437,23 @@ describe('stories', () => {
     await call('DELETE', `/people/${me}`)
     expect(await order()).toEqual([])
   })
+  it('tags other people, ignores the owner, drops tags when a tagged person is deleted', async () => {
+    const { call } = await testApp()
+    const add = async (name: string) => (await json<Person>(await call('POST', '/people', { name }))).id
+    const [me, sis, bro] = [await add('Mesélő'), await add('Nővér'), await add('Öcs')]
+    const url = `/people/${me}/stories`
+    expect((await call('POST', url, { text: 'x', people: ['nobody'] })).status).toBe(404)
+    const st = await json<St & { people: string[] }>(
+      await call('POST', url, { text: 'Közös nyár', people: [sis, sis, me] }),
+    )
+    expect(st.people).toEqual([sis])
+    const moved = await json<St & { people: string[] }>(
+      await call('PATCH', `/stories/${st.id}`, { people: [bro] }),
+    )
+    expect(moved.people).toEqual([bro])
+    expect((await json<St & { people: string[] }>(await call('PATCH', `/stories/${st.id}`, { year: 1970 }))).people).toEqual([bro])
+    await call('DELETE', `/people/${bro}`)
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.stories).toMatchObject([{ id: st.id, personId: me, people: [] }])
+  })
 })

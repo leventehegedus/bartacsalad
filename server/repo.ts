@@ -22,7 +22,7 @@ import type {
 import { schema, type Db } from './db/client.js'
 import { AppError } from './errors.js'
 
-const { person, field, union, unionPartner, unionChild, photo, story, loginAttempt } = schema
+const { person, field, union, unionPartner, unionChild, photo, story, storyPerson, loginAttempt } = schema
 const newId = () => crypto.randomUUID()
 
 const personCols = {
@@ -67,7 +67,7 @@ export async function loadUnionLinks(db: Db): Promise<UnionLinks[]> {
 }
 
 export async function getTree(db: Db): Promise<Tree> {
-  const [people, fields, unions, photos, stories, links] = await Promise.all([
+  const [people, fields, unions, photos, storyRows, tags, links] = await Promise.all([
     db.select(personCols).from(person).orderBy(asc(person.createdAt), asc(person.id)),
     db.select().from(field).orderBy(asc(field.position)),
     db.select().from(union).orderBy(asc(union.id)),
@@ -77,9 +77,14 @@ export async function getTree(db: Db): Promise<Tree> {
       .select(storyCols)
       .from(story)
       .orderBy(sql`${story.year} asc nulls last`, asc(story.createdAt)),
+    db.select().from(storyPerson),
     loadUnionLinks(db),
   ])
   const byId = new Map(links.map((l) => [l.id, l]))
+  const stories = storyRows.map((s) => ({
+    ...s,
+    people: tags.filter((t) => t.storyId === s.id).map((t) => t.personId),
+  }))
   return {
     people,
     fields,
@@ -428,13 +433,25 @@ export async function deletePhoto(db: Db, id: string): Promise<string[]> {
 
 // ---------- stories ----------
 
+/** Replaces the people tagged in a story; the owner and duplicates are dropped. */
+async function setStoryPeople(db: Db, storyId: string, ownerId: string, ids: string[]): Promise<string[]> {
+  const people = [...new Set(ids)].filter((id) => id !== ownerId)
+  await requirePeople(db, people)
+  await db.delete(storyPerson).where(eq(storyPerson.storyId, storyId))
+  if (people.length) await db.insert(storyPerson).values(people.map((personId) => ({ storyId, personId })))
+  return people
+}
+
 export async function addStory(db: Db, personId: string, input: z.infer<typeof storyInput>): Promise<Story> {
-  await requirePeople(db, [personId])
-  const [row] = await db
-    .insert(story)
-    .values({ ...input, id: newId(), personId })
-    .returning(storyCols)
-  return row!
+  const { people, ...values } = input
+  return db.transaction(async (tx) => {
+    await requirePeople(tx, [personId])
+    const [row] = await tx
+      .insert(story)
+      .values({ ...values, id: newId(), personId })
+      .returning(storyCols)
+    return { ...row!, people: await setStoryPeople(tx, row!.id, personId, people) }
+  })
 }
 
 export async function updateStory(
@@ -442,13 +459,19 @@ export async function updateStory(
   id: string,
   patch: z.infer<typeof storyPatchInput>,
 ): Promise<Story> {
-  const [row] = await db
-    .update(story)
-    .set({ ...patch, updatedAt: new Date() })
-    .where(eq(story.id, id))
-    .returning(storyCols)
-  if (!row) throw new AppError(404, 'not_found')
-  return row
+  const { people, ...values } = patch
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(story)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(story.id, id))
+      .returning(storyCols)
+    if (!row) throw new AppError(404, 'not_found')
+    const tagged = people
+      ? await setStoryPeople(tx, id, row.personId, people)
+      : (await tx.select().from(storyPerson).where(eq(storyPerson.storyId, id))).map((t) => t.personId)
+    return { ...row, people: tagged }
+  })
 }
 
 export async function deleteStory(db: Db, id: string) {

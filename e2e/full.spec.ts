@@ -40,6 +40,8 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await panel.getByRole('tab', { name: 'Történetek' }).click()
   await panel.getByLabel('Év').fill('1990')
   await panel.getByLabel('Történet', { exact: true }).fill('Első iskolanap')
+  await panel.getByRole('combobox', { name: 'Családtag hozzáadása' }).fill('próba szülő')
+  await panel.getByRole('option', { name: /Próba Szülő/ }).click()
   await panel.getByRole('button', { name: 'Új történet' }).click()
   await expect(panel.getByText('Első iskolanap')).toBeVisible()
 
@@ -78,6 +80,16 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await img.click()
   await expect(page.getByRole('dialog')).toContainText('1999')
   await page.keyboard.press('Escape')
+
+  // the tagged parent sees the story too
+  await page.getByRole('combobox', { name: 'Keresés név szerint' }).fill('proba gyerek')
+  await page.getByRole('option', { name: /Próba Gyerek/ }).click()
+  await p2.getByRole('tab', { name: 'Történetek' }).click()
+  await p2.getByRole('button', { name: 'Próba Szülő', exact: true }).click()
+  await expect(p2.getByRole('heading', { name: 'Próba Szülő' })).toBeVisible()
+  await p2.getByRole('tab', { name: 'Történetek' }).click()
+  await expect(p2.getByText('Első iskolanap')).toBeVisible()
+  await expect(p2.getByRole('button', { name: 'Próba Gyerek', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Kilépés' }).click()
   await expect(page.getByRole('button', { name: 'Belépés' })).toBeVisible()

@@ -1,11 +1,20 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Person } from '@shared/schemas'
 import { Input } from '@/components/ui/input'
 import { hu } from '@/content/hu'
 import { personLabel, searchPeople } from '@/lib/people'
 
-export function SearchBox({ people, onPick }: { people: Person[]; onPick: (id: string) => void }) {
+export function SearchBox({
+  people,
+  onPick,
+  label = hu.tree.search,
+}: {
+  people: Person[]
+  onPick: (id: string) => void
+  label?: string
+}) {
   const [q, setQ] = useState('')
+  const listId = useId()
   const hits = searchPeople(people, q)
   const pick = (id: string) => {
     onPick(id)
@@ -17,9 +26,9 @@ export function SearchBox({ people, onPick }: { people: Person[]; onPick: (id: s
         type="search"
         role="combobox"
         aria-expanded={hits.length > 0}
-        aria-controls="search-results"
-        aria-label={hu.tree.search}
-        placeholder={hu.tree.search}
+        aria-controls={listId}
+        aria-label={label}
+        placeholder={label}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
@@ -29,7 +38,7 @@ export function SearchBox({ people, onPick }: { people: Person[]; onPick: (id: s
       />
       {q.trim() && (
         <ul
-          id="search-results"
+          id={listId}
           role="listbox"
           className="bg-popover absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-ui border text-foreground"
         >

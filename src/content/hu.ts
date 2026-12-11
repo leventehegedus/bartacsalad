@@ -104,6 +104,9 @@ export const hu = {
     delete: 'Történet törlése',
     deleteBody: 'Biztosan törlöd a történetet? Ez nem vonható vissza.',
     empty: 'Még nincs történet',
+    people: 'Érintett családtagok',
+    addPerson: 'Családtag hozzáadása',
+    removePerson: 'Eltávolítás',
   },
   panel: {
     save: 'Mentés',

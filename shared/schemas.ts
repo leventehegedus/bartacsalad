@@ -104,8 +104,18 @@ export const photoPatchInput = z.object({
 })
 
 const yearInput = z.int().min(1800).max(new Date().getFullYear()).nullable()
-export const storyInput = z.object({ year: yearInput.default(null), text: str(20_000).trim().min(1) })
-export const storyPatchInput = z.object({ year: yearInput, text: str(20_000).trim().min(1) }).partial()
+const storyFields = {
+  year: yearInput,
+  text: str(20_000).trim().min(1),
+  /** Other people the story is about (the owner is ignored here). */
+  people: z.array(str(100)).max(50),
+}
+export const storyInput = z.object({
+  ...storyFields,
+  year: storyFields.year.default(null),
+  people: storyFields.people.default([]),
+})
+export const storyPatchInput = z.object(storyFields).partial()
 
 // ---- Outputs ----
 export const personSchema = z.object({
@@ -151,6 +161,7 @@ export const storySchema = z.object({
   personId: z.string(),
   year: z.int().nullable(),
   text: z.string(),
+  people: z.array(z.string()),
 })
 export const treeSchema = z.object({
   people: z.array(personSchema),

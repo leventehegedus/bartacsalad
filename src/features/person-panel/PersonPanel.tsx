@@ -80,7 +80,13 @@ export function PersonPanel({
             />
           </TabsContent>
           <TabsContent value="stories">
-            <StoriesTab personId={p.id} stories={tree.stories.filter((s) => s.personId === p.id)} />
+            <StoriesTab
+              personId={p.id}
+              stories={tree.stories.filter((s) => s.personId === p.id || s.people.includes(p.id))}
+              people={tree.people}
+              nameOf={(id) => byId.get(id)?.name || hu.tree.untitled}
+              onSelect={onSelect}
+            />
           </TabsContent>
           <TabsContent value="photos">
             <PhotosTab person={p} photos={tree.photos.filter((ph) => ph.personId === p.id)} />
