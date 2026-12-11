@@ -575,3 +575,13 @@ describe('newestFirst', () => {
     ])
   })
 })
+
+import { excerpt } from './text.js'
+
+describe('excerpt', () => {
+  it('keeps short text, cuts long text at 160 characters', () => {
+    expect(excerpt('rövid')).toBe('rövid')
+    expect(excerpt('a'.repeat(160))).toBe('a'.repeat(160))
+    expect(excerpt('a'.repeat(158) + '  b')).toBe('a'.repeat(158) + '…')
+  })
+})

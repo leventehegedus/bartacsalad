@@ -122,7 +122,7 @@ export const hu = {
     people: 'Érintett családtagok',
     addPerson: 'Családtag hozzáadása',
     removePerson: 'Eltávolítás',
-    addPhotos: 'Képek a történethez',
+    addPhotos: 'Kép feltöltése a történethez',
     more: (n: number) => `és ${n} további`,
   },
   panel: {

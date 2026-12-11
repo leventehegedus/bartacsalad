@@ -18,6 +18,7 @@ import { hu } from '@/content/hu'
 import { api } from '@/lib/api'
 import { formatStoryDate, parseStoryDate, type StoryDate } from '@/lib/dates'
 import { photoUrl, sortPhotos } from '@/lib/photos'
+import { excerpt } from '@/lib/text'
 import { useEdit } from '../edit/EditProvider'
 import { Uploader, Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks, PeoplePicker } from '../search/PeoplePicker'
@@ -226,6 +227,69 @@ export function StoryCard({ story, ctx }: { story: Story; ctx: CardCtx }) {
   )
 }
 
+/** The whole story, editable, in a large centred dialog; a name link closes it first. */
+export function StoryDialog({
+  story,
+  ctx,
+  open,
+  onOpenChange,
+}: {
+  story: Story
+  ctx: CardCtx
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92svh] overflow-y-auto p-6 sm:max-w-[min(96vw,56rem)]">
+        <DialogTitle className="sr-only">{story.title}</DialogTitle>
+        <DialogDescription className="sr-only">{hu.timeline.story}</DialogDescription>
+        <StoryCard
+          story={story}
+          ctx={{
+            ...ctx,
+            onSelect: (id) => {
+              onOpenChange(false)
+              ctx.onSelect(id)
+            },
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** A story in the profile list: title, date, a short preview and names; a click opens the whole story. */
+function StorySummary({ story, ctx }: { story: Story; ctx: CardCtx }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="text-lg leading-tight font-medium break-words">
+        <button
+          type="button"
+          title={hu.stories.open}
+          className="text-left underline-offset-2 after:absolute after:inset-0 hover:underline"
+          onClick={() => setOpen(true)}
+        >
+          {story.title}
+        </button>
+      </h3>
+      <span className="text-muted-foreground font-mono text-xs">
+        {formatStoryDate(story) || hu.stories.unknownYear}
+      </span>
+      {story.text && <p className="text-sm break-words whitespace-pre-wrap">{excerpt(story.text)}</p>}
+      <PeopleLinks
+        ids={[story.personId, ...story.people]}
+        currentId={ctx.personId}
+        people={ctx.people}
+        nameOf={ctx.nameOf}
+        onSelect={ctx.onSelect}
+      />
+      <StoryDialog story={story} ctx={ctx} open={open} onOpenChange={setOpen} />
+    </div>
+  )
+}
+
 /** Stories arrive sorted by the server: by date, no date last. */
 export function StoriesTab({ stories, ...ctx }: Ctx & { stories: Story[] }) {
   const { personId } = ctx
@@ -252,8 +316,8 @@ export function StoriesTab({ stories, ...ctx }: Ctx & { stories: Story[] }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {stories.map((s) => (
-            <li key={JSON.stringify(s)} className="rounded-ui border p-3">
-              <StoryCard story={s} ctx={ctx} />
+            <li key={s.id} className="rounded-ui hover:bg-muted/50 relative border p-3">
+              <StorySummary story={s} ctx={ctx} />
             </li>
           ))}
         </ul>

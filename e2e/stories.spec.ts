@@ -26,15 +26,23 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await panel.getByRole('button', { name: 'Új történet' }).click()
   await expect(panel.getByRole('heading', { name: 'Közös kirándulás' })).toBeVisible()
   await expect(panel.getByText('1975.06.12')).toBeVisible()
-  await panel.locator('input[type=file]').setInputFiles({ name: 'k.png', mimeType: 'image/png', buffer: png })
-  await expect(panel.getByRole('button', { name: /^Kép megnyitása/ })).toBeVisible()
+  // a click opens the whole story in a dialog; photos are uploaded there
+  await panel.getByRole('button', { name: 'Közös kirándulás' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Kép feltöltése a történethez' })).toBeVisible()
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'k.png', mimeType: 'image/png', buffer: png })
+  await expect(dialog.getByRole('button', { name: /^Kép megnyitása/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
 
   // the story's photo is not in the owner's gallery until he is tagged on it
   await panel.getByRole('tab', { name: 'Galéria' }).click()
   await expect(panel.getByText('Még nincs kép')).toBeVisible()
   await panel.getByRole('tab', { name: 'Történetek' }).click()
-  await panel.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
-  const dialog = page.getByRole('dialog')
+  await panel.getByRole('button', { name: 'Közös kirándulás' }).click()
+  await dialog.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
   for (const [q, name] of [
     ['minta gyula', /Minta Gyula/],
     ['minta éva', /Minta Éva/],
@@ -43,7 +51,10 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
     await page.getByRole('option', { name }).click()
     await expect(dialog.getByRole('listitem').filter({ hasText: name })).toBeVisible()
   }
-  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape') // the photo
+  await expect(dialog.getByRole('heading', { name: 'Közös kirándulás', level: 3 })).toBeVisible()
+  await page.keyboard.press('Escape') // the story
+  await expect(dialog).toHaveCount(0)
   // in the gallery the story's photo carries the story's date, which is not edited there
   await panel.getByRole('tab', { name: 'Galéria' }).click()
   await panel.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
@@ -63,9 +74,9 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await page.getByRole('button', { name: 'Idővonal' }).click()
   await expect(page.getByText('Közös kirándulás')).toHaveCount(0)
   await page.getByRole('button', { name: 'Történetek' }).click()
-  // only the title on the timeline; the whole story opens in a dialog
+  // title and a short preview on the timeline; the whole story opens in a dialog
   await expect(page.getByRole('button', { name: 'Közös kirándulás' })).toBeVisible()
-  await expect(page.getByText('Egész nap esett.')).toHaveCount(0)
+  await expect(page.getByText('Egész nap esett.')).toBeVisible()
   await page.getByRole('button', { name: 'Közös kirándulás' }).click()
   await expect(dialog).toContainText('Egész nap esett.')
   // the story can be edited right here
