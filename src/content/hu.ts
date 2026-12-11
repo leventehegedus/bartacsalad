@@ -124,6 +124,8 @@ export const hu = {
     removePerson: 'Eltávolítás',
     addPhotos: 'Kép feltöltése a történethez',
     more: (n: number) => `és ${n} további`,
+    notFound: 'A történet nem található',
+    back: 'Vissza',
   },
   panel: {
     save: 'Mentés',
