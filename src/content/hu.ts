@@ -26,6 +26,9 @@ export const hu = {
     untitled: 'Névtelen',
     hint: 'Húzd a hátteret a mozgáshoz, görgess a nagyításhoz.',
     canvas: 'Családfa',
+    lasso: 'Lasszó',
+    lassoHint:
+      'Rajzold körbe a kártyákat, amelyeket együtt szeretnél mozgatni. Shift-tel hozzáadja a kijelöléshez.',
   },
   lineage: {
     show: 'Családfája',

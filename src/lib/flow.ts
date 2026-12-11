@@ -86,13 +86,20 @@ export function dragFlow(
   nodes: FlowNode[],
   people: Person[],
   unions: Union[],
-  drag: { id: string; x: number; y: number },
+  /** New positions of the people being dragged (one, or all selected ones). */
+  moves: ReadonlyMap<string, { x: number; y: number }>,
 ): FlowNode[] {
   const byId = new Map(people.map((p) => [p.id, p]))
-  byId.set(drag.id, { ...byId.get(drag.id)!, x: drag.x, y: drag.y })
-  const hit = new Map(unions.filter((u) => u.partners.includes(drag.id)).map((u) => [unionNodeId(u.id), u]))
+  for (const [id, pos] of moves) {
+    const p = byId.get(id)
+    if (p) byId.set(id, { ...p, ...pos })
+  }
+  const hit = new Map(
+    unions.filter((u) => u.partners.some((id) => moves.has(id))).map((u) => [unionNodeId(u.id), u]),
+  )
   return nodes.map((n) => {
-    if (n.id === drag.id) return { ...n, position: { x: drag.x, y: drag.y } }
+    const pos = moves.get(n.id)
+    if (pos) return { ...n, position: pos }
     const u = hit.get(n.id)
     if (!u) return n
     const ps = u.partners
@@ -103,8 +110,16 @@ export function dragFlow(
   })
 }
 
-/** Pure: stored people/unions -> React Flow nodes and edges. `selectedId` dims everything outside the kin set. */
-export function buildFlow(people: Person[], unions: Union[], selectedId: string | null) {
+/**
+ * Pure: stored people/unions -> React Flow nodes and edges. `selectedId` (the open person) dims everything
+ * outside its kin set; it and the `picked` cards (multi-selection) are selected and draggable.
+ */
+export function buildFlow(
+  people: Person[],
+  unions: Union[],
+  selectedId: string | null,
+  picked: ReadonlySet<string> = new Set(),
+) {
   const byId = new Map(people.map((p) => [p.id, p]))
   const links: UnionLinks[] = unions
   const kin = selectedId && byId.has(selectedId) ? kinSet(links, selectedId) : null
@@ -112,12 +127,12 @@ export function buildFlow(people: Person[], unions: Union[], selectedId: string 
     id: p.id,
     type: 'person',
     position: { x: p.x, y: p.y },
-    selected: p.id === selectedId,
-    draggable: p.id === selectedId,
+    selected: p.id === selectedId || picked.has(p.id),
+    draggable: p.id === selectedId || picked.has(p.id),
     ariaLabel: personLabel(p),
     ariaRole: 'button',
     ...PERSON_FIXED,
-    data: { person: p, dim: !!kin && !kin.has(p.id), selected: p.id === selectedId },
+    data: { person: p, dim: !!kin && !kin.has(p.id), selected: p.id === selectedId || picked.has(p.id) },
   }))
   const edges: FlowEdge[] = []
   const edge = (e: Omit<FlowEdge, 'selectable'> & { dim: boolean; hot?: boolean }): FlowEdge => {

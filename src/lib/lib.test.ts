@@ -130,7 +130,7 @@ describe('people helpers', () => {
 })
 
 describe('buildFlow', () => {
-  const mk = (id: string, x: number) => ({
+  const mk = (id: string, x: number, y = 0) => ({
     id,
     name: id,
     sex: 'u' as const,
@@ -141,7 +141,7 @@ describe('buildFlow', () => {
     occupation: '',
     note: '',
     x,
-    y: 0,
+    y,
     profilePhotoId: null,
     version: 1,
   })
@@ -161,12 +161,29 @@ describe('buildFlow', () => {
     const people = [mk('a', 0), mk('b', 300), mk('c', 100), mk('z', 900)]
     const unions = [{ id: 'u1', dateText: '', version: 1, partners: ['a', 'b'], children: ['c'] }]
     const { nodes } = buildFlow(people, unions, null)
-    const moved = dragFlow(nodes, people, unions, { id: 'b', x: 500, y: 0 })
+    const moved = dragFlow(nodes, people, unions, new Map([['b', { x: 500, y: 0 }]]))
     const at = (id: string) => moved.find((n) => n.id === id)!
     expect(at('b').position).toEqual({ x: 500, y: 0 })
     const fresh = buildFlow([mk('a', 0), mk('b', 500), mk('c', 100)], unions, null).nodes
     expect(at('u:u1').position).toEqual(fresh.find((n) => n.id === 'u:u1')?.position)
     for (const id of ['a', 'c', 'z']) expect(at(id)).toBe(nodes.find((n) => n.id === id))
+  })
+  it('moves several people together and keeps the rest', () => {
+    const people = [mk('a', 0), mk('b', 300), mk('c', 100), mk('z', 900)]
+    const unions = [{ id: 'u1', dateText: '', version: 1, partners: ['a', 'b'], children: ['c'] }]
+    const { nodes } = buildFlow(people, unions, null, new Set(['a', 'b']))
+    expect(nodes.filter((n) => n.draggable).map((n) => n.id)).toEqual(['a', 'b'])
+    const moves = new Map([
+      ['a', { x: 50, y: 40 }],
+      ['b', { x: 350, y: 40 }],
+    ])
+    const moved = dragFlow(nodes, people, unions, moves)
+    const at = (id: string) => moved.find((n) => n.id === id)!
+    expect(at('a').position).toEqual({ x: 50, y: 40 })
+    expect(at('b').position).toEqual({ x: 350, y: 40 })
+    const fresh = buildFlow([mk('a', 50, 40), mk('b', 350, 40)], unions, null).nodes
+    expect(at('u:u1').position).toEqual(fresh.find((n) => n.id === 'u:u1')?.position)
+    for (const id of ['c', 'z']) expect(at(id)).toBe(nodes.find((n) => n.id === id))
   })
 })
 
@@ -354,5 +371,34 @@ describe('familyLine', () => {
       ['u2', ['apa', 'anya'], ['en']],
       ['u3', ['en'], ['gyerek']],
     ])
+  })
+})
+
+import { insidePolygon, lassoPick } from './lasso.js'
+
+describe('lasso', () => {
+  // an L shape: the notch at the top right is outside
+  const L = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+    { x: 300, y: 100 },
+    { x: 300, y: 200 },
+    { x: 0, y: 200 },
+  ]
+  it('tests points against a free-form outline', () => {
+    expect(insidePolygon({ x: 50, y: 50 }, L)).toBe(true)
+    expect(insidePolygon({ x: 200, y: 150 }, L)).toBe(true)
+    expect(insidePolygon({ x: 200, y: 50 }, L)).toBe(false)
+    expect(insidePolygon({ x: -1, y: 50 }, L)).toBe(false)
+  })
+  it('picks cards whose centre is inside', () => {
+    const cards = [
+      { id: 'in', x: 40, y: 40 }, // centre 50,50
+      { id: 'notch', x: 190, y: 40 }, // centre 200,50
+      { id: 'foot', x: 190, y: 140 }, // centre 200,150
+    ]
+    expect(lassoPick(cards, L, 20, 20)).toEqual(['in', 'foot'])
+    expect(lassoPick(cards, L.slice(0, 2), 20, 20)).toEqual([])
   })
 })

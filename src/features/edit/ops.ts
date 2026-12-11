@@ -50,6 +50,12 @@ export function createOps(qc: QueryClient) {
     return () => patchPerson(id, before).then(() => undefined)
   }
 
+  /** Moves several people at once (multi-select drag); one undo puts them all back. */
+  const movePeople = async (moves: { id: string; x: number; y: number }[]): Promise<Undo> => {
+    const undos = await Promise.all(moves.map(({ id, x, y }) => patchPerson(id, { x, y })))
+    return () => Promise.all(undos.map((u) => u())).then(() => undefined)
+  }
+
   const setFields = async (personId: string, fields: { label: string; value: string }[]): Promise<Undo> => {
     const before = tree()
       .fields.filter((f) => f.personId === personId)
@@ -125,6 +131,6 @@ export function createOps(qc: QueryClient) {
     await qc.invalidateQueries({ queryKey: treeKey })
   }
 
-  return { patchPerson, setFields, setUnionDate, addRelative, unlink, createPerson, deletePerson }
+  return { patchPerson, movePeople, setFields, setUnionDate, addRelative, unlink, createPerson, deletePerson }
 }
 export type Ops = ReturnType<typeof createOps>
