@@ -108,18 +108,40 @@ export const photoPatchInput = z.object({
 })
 
 const yearInput = z.int().min(1800).max(new Date().getFullYear()).nullable()
+/** A day needs a month, a month needs a year, and the date must exist (no 02.30). */
+export function validStoryDate(year: number | null, month: number | null, day: number | null) {
+  if (month !== null && year === null) return false
+  if (day !== null && month === null) return false
+  if (day === null || year === null || month === null) return true
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day
+}
 const storyFields = {
+  title: str(300).trim().min(1),
   year: yearInput,
-  text: str(20_000).trim().min(1),
+  month: z.int().min(1).max(12).nullable(),
+  day: z.int().min(1).max(31).nullable(),
+  text: str(20_000).trim(),
   /** Other people the story is about (the owner is ignored here). */
   people: z.array(str(100)).max(50),
 }
-export const storyInput = z.object({
-  ...storyFields,
-  year: storyFields.year.default(null),
-  people: storyFields.people.default([]),
-})
-export const storyPatchInput = z.object(storyFields).partial()
+export const storyInput = z
+  .object({
+    ...storyFields,
+    year: storyFields.year.default(null),
+    month: storyFields.month.default(null),
+    day: storyFields.day.default(null),
+    text: storyFields.text.default(''),
+    people: storyFields.people.default([]),
+  })
+  .refine((v) => validStoryDate(v.year, v.month, v.day), 'invalid date')
+/** The date (year, month, day) is changed as a whole: give all three or none. */
+export const storyPatchInput = z
+  .object(storyFields)
+  .partial()
+  .refine((v) => {
+    const given = [v.year, v.month, v.day].filter((x) => x !== undefined).length
+    return given === 0 || (given === 3 && validStoryDate(v.year!, v.month!, v.day!))
+  }, 'give year, month and day together, as a valid date')
 
 // ---- Outputs ----
 export const personSchema = z.object({
@@ -165,7 +187,10 @@ export const photoSchema = z.object({
 export const storySchema = z.object({
   id: z.string(),
   personId: z.string(),
+  title: z.string(),
   year: z.int().nullable(),
+  month: z.int().nullable(),
+  day: z.int().nullable(),
   text: z.string(),
   people: z.array(z.string()),
 })

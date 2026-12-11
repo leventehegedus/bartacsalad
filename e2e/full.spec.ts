@@ -38,8 +38,8 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
 
   // story with year
   await panel.getByRole('tab', { name: 'Történetek' }).click()
-  await panel.getByLabel('Év').fill('1990')
-  await panel.getByLabel('Történet', { exact: true }).fill('Első iskolanap')
+  await panel.getByLabel('Dátum').fill('1990')
+  await panel.getByLabel('Cím').fill('Első iskolanap')
   await panel.getByRole('combobox', { name: 'Családtag hozzáadása' }).fill('próba szülő')
   await panel.getByRole('option', { name: /Próba Szülő/ }).click()
   await panel.getByRole('button', { name: 'Új történet' }).click()

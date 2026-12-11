@@ -110,7 +110,12 @@ export const story = pgTable(
     personId: text('person_id')
       .notNull()
       .references(() => person.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    // Date: a year, optionally with month, or with month and day.
     year: integer('year'),
+    month: integer('month'),
+    day: integer('day'),
+    /** The description. */
     text: text('text').notNull(),
     ...timestamps,
   },

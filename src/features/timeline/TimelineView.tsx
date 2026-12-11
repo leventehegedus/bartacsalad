@@ -2,13 +2,17 @@ import { BookOpen, ImageIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Person, Photo, Story, Union } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { hu } from '@/content/hu'
 import { sexClass } from '@/features/canvas/sexClass'
 import { parentsOf } from '@/lib/graph'
+import { formatStoryDate } from '@/lib/dates'
 import { nameLookup } from '@/lib/people'
 import { photoUrl } from '@/lib/photos'
 import { timelineGroups, withEvents } from '@/lib/timeline'
+import type { PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks } from '../search/PeoplePicker'
+import { StoryView } from '../stories/StoriesTab'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -100,8 +104,7 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
                       key={row.event.kind === 'story' ? `s-${row.event.story.id}` : `p-${row.event.photo.id}`}
                       year={row.year}
                       event={row.event}
-                      nameOf={nameOfPerson}
-                      onSelect={onSelect}
+                      ctx={{ people, photos, nameOf: nameOfPerson, onSelect }}
                     />
                   )
                 const { person: p, estimated } = row.entry
@@ -194,24 +197,17 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
   )
 }
 
-function EventRow({
-  year,
-  event,
-  nameOf,
-  onSelect,
-}: {
-  year: number
-  event: Event
-  nameOf: (id: string) => string
-  onSelect: (id: string) => void
-}) {
+function EventRow({ year, event, ctx }: { year: number; event: Event; ctx: PeopleCtx & { photos: Photo[] } }) {
+  const [open, setOpen] = useState(false)
   const ids =
     event.kind === 'story'
       ? [event.story.personId, ...event.story.people]
       : [event.photo.personId, ...event.photo.people]
   return (
     <li className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]">
-      <span className="text-muted-foreground self-center text-right font-mono text-xs">{year}</span>
+      <span className="text-muted-foreground self-center text-right font-mono text-xs">
+        {event.kind === 'story' ? formatStoryDate(event.story) : year}
+      </span>
       <div className="flex items-start gap-3 border-l py-2 pl-4">
         {event.kind === 'story' ? (
           <BookOpen aria-label={hu.timeline.story} className="text-muted-foreground mt-0.5 size-4 shrink-0" />
@@ -225,13 +221,38 @@ function EventRow({
         )}
         <span className="flex min-w-0 flex-col gap-1">
           {event.kind === 'story' ? (
-            <span className="line-clamp-3 text-sm break-words whitespace-pre-wrap">{event.story.text}</span>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              title={hu.stories.open}
+              className="text-left text-sm font-medium break-words underline-offset-2 hover:underline"
+            >
+              {event.story.title}
+            </button>
           ) : (
             event.photo.description && <span className="text-sm">{event.photo.description}</span>
           )}
-          <PeopleLinks ids={ids} nameOf={nameOf} onSelect={onSelect} />
+          <PeopleLinks ids={ids} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
         </span>
       </div>
+      {event.kind === 'story' && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+            <DialogTitle className="sr-only">{event.story.title}</DialogTitle>
+            <DialogDescription className="sr-only">{hu.timeline.story}</DialogDescription>
+            <StoryView
+              story={event.story}
+              ctx={{
+                ...ctx,
+                onSelect: (id) => {
+                  setOpen(false)
+                  ctx.onSelect(id)
+                },
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </li>
   )
 }

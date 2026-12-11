@@ -16,7 +16,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { hu } from '@/content/hu'
 import { api } from '@/lib/api'
-import { parseYear, photoUrl, sortPhotos } from '@/lib/photos'
+import { formatStoryDate, parseStoryDate, type StoryDate } from '@/lib/dates'
+import { photoUrl, sortPhotos } from '@/lib/photos'
 import { useEdit } from '../edit/EditProvider'
 import { Uploader, Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks, PeoplePicker } from '../search/PeoplePicker'
@@ -25,6 +26,7 @@ import { treeKey } from '../edit/ops'
 const out = z.unknown()
 
 type Ctx = PeopleCtx & { personId: string; photos: Photo[] }
+type StoryValues = StoryDate & { title: string; text: string; people: string[] }
 
 function StoryForm({
   id,
@@ -37,41 +39,46 @@ function StoryForm({
   ctx: Ctx
   story?: Story
   /** Resolves true when saved; the form keeps its text otherwise. */
-  onSave: (v: { year: number | null; text: string; people: string[] }) => Promise<boolean | undefined>
+  onSave: (v: StoryValues) => Promise<boolean | undefined>
   onCancel?: () => void
 }) {
   const owner = story?.personId ?? ctx.personId
-  const [year, setYear] = useState(story?.year?.toString() ?? '')
+  const [title, setTitle] = useState(story?.title ?? '')
+  const [date, setDate] = useState(story ? formatStoryDate(story) : '')
   const [text, setText] = useState(story?.text ?? '')
   const [tagged, setTagged] = useState(story?.people ?? [])
-  const parsedYear = parseYear(year)
-  const ok = parsedYear !== undefined && text.trim() !== ''
+  const parsedDate = parseStoryDate(date)
+  const ok = parsedDate !== undefined && title.trim() !== ''
   return (
     <form
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         if (!ok) return
-        void onSave({ year: parsedYear, text, people: tagged }).then((saved) => {
+        void onSave({ ...parsedDate, title, text, people: tagged }).then((saved) => {
           if (!saved || story) return
-          setYear('')
+          setTitle('')
+          setDate('')
           setText('')
           setTagged([])
         })
       }}
     >
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`sy-${id}`}>{hu.stories.year}</Label>
+        <Label htmlFor={`sn-${id}`}>{hu.stories.title}</Label>
+        <Input id={`sn-${id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`sy-${id}`}>{hu.stories.date}</Label>
         <Input
           id={`sy-${id}`}
-          inputMode="numeric"
-          className="w-32"
-          value={year}
-          placeholder={hu.stories.unknownYear}
-          onChange={(e) => setYear(e.target.value)}
-          aria-invalid={parsedYear === undefined}
+          className="w-60 max-w-full"
+          value={date}
+          placeholder={hu.stories.datePlaceholder}
+          onChange={(e) => setDate(e.target.value)}
+          aria-invalid={parsedDate === undefined}
         />
-        {parsedYear === undefined && <p className="text-destructive text-xs">{hu.photos.yearInvalid}</p>}
+        {parsedDate === undefined && <p className="text-destructive text-xs">{hu.stories.dateInvalid}</p>}
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`st-${id}`}>{hu.stories.text}</Label>
@@ -98,35 +105,23 @@ function StoryForm({
   )
 }
 
-function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
-  const { run, canEdit } = useEdit()
-  const qc = useQueryClient()
-  const [editing, setEditing] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+/** The full story: title, date, description, people and photos. */
+export function StoryView({
+  story,
+  ctx,
+}: {
+  story: Story
+  ctx: PeopleCtx & { photos: Photo[]; personId?: string }
+}) {
   const [open, setOpen] = useState<number | null>(null)
   const photos = sortPhotos(ctx.photos.filter((ph) => ph.storyId === story.id))
-  const call = (method: 'PATCH' | 'DELETE', body?: unknown) =>
-    run(async () => {
-      await api(method, `/stories/${story.id}`, out, body)
-      await qc.invalidateQueries({ queryKey: treeKey })
-      return { result: true }
-    })
-  if (editing)
-    return (
-      <li className="rounded-ui border p-3">
-        <StoryForm
-          id={story.id}
-          ctx={ctx}
-          story={story}
-          onCancel={() => setEditing(false)}
-          onSave={(v) => call('PATCH', v).then((saved) => (saved && setEditing(false), saved))}
-        />
-      </li>
-    )
   return (
-    <li className="rounded-ui flex flex-col gap-1 border p-3">
-      <span className="text-sm font-medium">{story.year ?? hu.stories.unknownYear}</span>
-      <p className="text-sm break-words whitespace-pre-wrap">{story.text}</p>
+    <div className="flex flex-col gap-1">
+      <h3 className="text-lg leading-tight font-medium break-words">{story.title}</h3>
+      <span className="text-muted-foreground font-mono text-xs">
+        {formatStoryDate(story) || hu.stories.unknownYear}
+      </span>
+      {story.text && <p className="text-sm break-words whitespace-pre-wrap">{story.text}</p>}
       <PeopleLinks
         ids={[story.personId, ...story.people]}
         currentId={ctx.personId}
@@ -155,6 +150,36 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
         </ul>
       )}
       <Viewer photos={photos} index={open} onIndex={setOpen} />
+    </div>
+  )
+}
+
+function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
+  const { run, canEdit } = useEdit()
+  const qc = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const call = (method: 'PATCH' | 'DELETE', body?: unknown) =>
+    run(async () => {
+      await api(method, `/stories/${story.id}`, out, body)
+      await qc.invalidateQueries({ queryKey: treeKey })
+      return { result: true }
+    })
+  if (editing)
+    return (
+      <li className="rounded-ui border p-3">
+        <StoryForm
+          id={story.id}
+          ctx={ctx}
+          story={story}
+          onCancel={() => setEditing(false)}
+          onSave={(v) => call('PATCH', v).then((saved) => (saved && setEditing(false), saved))}
+        />
+      </li>
+    )
+  return (
+    <li className="rounded-ui flex flex-col gap-2 border p-3">
+      <StoryView story={story} ctx={ctx} />
       {canEdit && (
         <Uploader personId={story.personId} storyId={story.id} year={story.year} label={hu.stories.addPhotos} />
       )}
@@ -194,7 +219,7 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
   )
 }
 
-/** Stories arrive sorted by the server: by year, unknown year last. */
+/** Stories arrive sorted by the server: by date, no date last. */
 export function StoriesTab({ stories, ...ctx }: Ctx & { stories: Story[] }) {
   const { personId } = ctx
   const { run, canEdit } = useEdit()
@@ -220,7 +245,7 @@ export function StoriesTab({ stories, ...ctx }: Ctx & { stories: Story[] }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {stories.map((s) => (
-            <StoryItem key={`${s.id}:${s.year}:${s.text}:${s.people.join()}`} story={s} ctx={ctx} />
+            <StoryItem key={JSON.stringify(s)} story={s} ctx={ctx} />
           ))}
         </ul>
       )}

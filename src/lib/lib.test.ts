@@ -437,3 +437,25 @@ describe('nameLookup', () => {
     expect([nameOf('a'), nameOf('b'), nameOf('x')]).toEqual(['Anna', 'Névtelen (1950)', 'Névtelen'])
   })
 })
+
+import { formatStoryDate, parseStoryDate } from './dates.js'
+
+describe('parseStoryDate', () => {
+  const now = new Date('2026-12-11')
+  it('reads a year, a month or an exact day', () => {
+    expect(parseStoryDate('', now)).toEqual({ year: null, month: null, day: null })
+    expect(parseStoryDate('1975', now)).toEqual({ year: 1975, month: null, day: null })
+    expect(parseStoryDate('1975.6', now)).toEqual({ year: 1975, month: 6, day: null })
+    expect(parseStoryDate(' 1975-06-12. ', now)).toEqual({ year: 1975, month: 6, day: 12 })
+    expect(parseStoryDate('2024.02.29', now)).toEqual({ year: 2024, month: 2, day: 29 })
+  })
+  it('rejects impossible or unknown dates', () => {
+    for (const t of ['1700', '2030', '1975.13', '1975.02.30', '2023.02.29', '75', 'nyár', '197?'])
+      expect(parseStoryDate(t, now)).toBeUndefined()
+  })
+  it('formats back with zero padding', () => {
+    expect(formatStoryDate({ year: 1975, month: 6, day: 2 })).toBe('1975.06.02')
+    expect(formatStoryDate({ year: 1975, month: 6, day: null })).toBe('1975.06')
+    expect(formatStoryDate({ year: null, month: null, day: null })).toBe('')
+  })
+})

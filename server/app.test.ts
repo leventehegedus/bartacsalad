@@ -416,9 +416,9 @@ describe('photos', () => {
   it('attaches photos to a story of the same person; deleting the story deletes them', async () => {
     const { call, me, reg, deleted } = await setup()
     const other = (await json<Person>(await call('POST', '/people', { name: 'Más' }))).id
-    const st = await json<{ id: string }>(await call('POST', `/people/${other}/stories`, { text: 'Másé' }))
+    const st = await json<{ id: string }>(await call('POST', `/people/${other}/stories`, { title: 'Másé' }))
     expect((await call('POST', `/people/${me}/photos`, { ...reg, storyId: st.id })).status).toBe(400)
-    const mine = await json<{ id: string }>(await call('POST', `/people/${me}/stories`, { text: 'Enyém' }))
+    const mine = await json<{ id: string }>(await call('POST', `/people/${me}/stories`, { title: 'Enyém' }))
     const ph = await json<Ph & { storyId: string }>(
       await call('POST', `/people/${me}/photos`, { ...reg, storyId: mine.id }),
     )
@@ -446,24 +446,40 @@ describe('photos', () => {
 })
 
 describe('stories', () => {
-  type St = { id: string; year: number | null; text: string }
-  it('adds, lists chronologically, edits and deletes stories; viewers cannot write', async () => {
+  type St = { id: string; title: string; year: number | null; text: string }
+  it('adds, lists by date, edits and deletes stories; viewers cannot write', async () => {
     const { call, viewerCookie } = await testApp()
     const me = (await json<Person>(await call('POST', '/people', { name: 'Mesélő' }))).id
-    expect((await call('POST', `/people/${me}/stories`, { text: '   ' })).status).toBe(400)
-    expect((await call('POST', `/people/${me}/stories`, { text: 'x', year: 1700 })).status).toBe(400)
-    expect((await call('POST', '/people/nobody/stories', { text: 'x' })).status).toBe(404)
-    const late = await json<St>(await call('POST', `/people/${me}/stories`, { text: 'Később', year: 1980 }))
-    await call('POST', `/people/${me}/stories`, { text: 'Év nélkül' })
-    await call('POST', `/people/${me}/stories`, { text: 'Korábban', year: 1950 })
-    const order = async () => (await json<Tree>(await call('GET', '/tree'))).stories.map((s) => s.text)
-    expect(await order()).toEqual(['Korábban', 'Később', 'Év nélkül'])
-    const edited = await json<St>(await call('PATCH', `/stories/${late.id}`, { year: null, text: 'Átírva' }))
-    expect(edited).toMatchObject({ year: null, text: 'Átírva' })
+    const url = `/people/${me}/stories`
+    expect((await call('POST', url, { title: '   ' })).status).toBe(400)
+    expect((await call('POST', url, { title: 'x', year: 1700 })).status).toBe(400)
+    expect((await call('POST', url, { title: 'x', year: 1980, month: 2, day: 30 })).status).toBe(400)
+    expect((await call('POST', url, { title: 'x', day: 3 })).status).toBe(400)
+    expect((await call('POST', '/people/nobody/stories', { title: 'x' })).status).toBe(404)
+    const late = await json<St>(
+      await call('POST', url, { title: 'Később', text: 'Hosszú leírás', year: 1980, month: 6, day: 12 }),
+    )
+    expect(late).toMatchObject({ title: 'Később', text: 'Hosszú leírás', year: 1980, month: 6, day: 12 })
+    await call('POST', url, { title: 'Év nélkül' })
+    await call('POST', url, { title: 'Korábban', year: 1950 })
+    await call('POST', url, { title: 'Ugyanaz az év, korábbi hónap', year: 1980, month: 1 })
+    await call('POST', url, { title: '1980, csak év', year: 1980 })
+    const order = async () => (await json<Tree>(await call('GET', '/tree'))).stories.map((s) => s.title)
+    expect(await order()).toEqual([
+      'Korábban',
+      '1980, csak év',
+      'Ugyanaz az év, korábbi hónap',
+      'Később',
+      'Év nélkül',
+    ])
+    expect((await call('PATCH', `/stories/${late.id}`, { year: 1981 })).status).toBe(400)
+    const edited = await json<St>(
+      await call('PATCH', `/stories/${late.id}`, { year: null, month: null, day: null, title: 'Átírva' }),
+    )
+    expect(edited).toMatchObject({ year: null, title: 'Átírva', text: 'Hosszú leírás' })
     expect((await call('DELETE', `/stories/${late.id}`, undefined, { cookie: viewerCookie })).status).toBe(403)
     expect((await call('DELETE', `/stories/${late.id}`)).status).toBe(200)
     expect((await call('DELETE', `/stories/${late.id}`)).status).toBe(404)
-    expect(await order()).toEqual(['Korábban', 'Év nélkül'])
     await call('DELETE', `/people/${me}`)
     expect(await order()).toEqual([])
   })
@@ -472,16 +488,16 @@ describe('stories', () => {
     const add = async (name: string) => (await json<Person>(await call('POST', '/people', { name }))).id
     const [me, sis, bro] = [await add('Mesélő'), await add('Nővér'), await add('Öcs')]
     const url = `/people/${me}/stories`
-    expect((await call('POST', url, { text: 'x', people: ['nobody'] })).status).toBe(404)
+    expect((await call('POST', url, { title: 'x', people: ['nobody'] })).status).toBe(404)
     const st = await json<St & { people: string[] }>(
-      await call('POST', url, { text: 'Közös nyár', people: [sis, sis, me] }),
+      await call('POST', url, { title: 'Közös nyár', people: [sis, sis, me] }),
     )
     expect(st.people).toEqual([sis])
     const moved = await json<St & { people: string[] }>(
       await call('PATCH', `/stories/${st.id}`, { people: [bro] }),
     )
     expect(moved.people).toEqual([bro])
-    expect((await json<St & { people: string[] }>(await call('PATCH', `/stories/${st.id}`, { year: 1970 }))).people).toEqual([bro])
+    expect((await json<St & { people: string[] }>(await call('PATCH', `/stories/${st.id}`, { title: 'Új cím' }))).people).toEqual([bro])
     await call('DELETE', `/people/${bro}`)
     const tree = await json<Tree>(await call('GET', '/tree'))
     expect(tree.stories).toMatchObject([{ id: st.id, personId: me, people: [] }])

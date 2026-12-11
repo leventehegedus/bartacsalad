@@ -50,7 +50,15 @@ const photoCols = {
   position: photo.position,
   storyId: photo.storyId,
 }
-const storyCols = { id: story.id, personId: story.personId, year: story.year, text: story.text }
+const storyCols = {
+  id: story.id,
+  personId: story.personId,
+  title: story.title,
+  year: story.year,
+  month: story.month,
+  day: story.day,
+  text: story.text,
+}
 
 /** Tag rows grouped by what they tag: key -> person ids. */
 function groupTags<T>(rows: T[], key: (r: T) => string, person: (r: T) => string) {
@@ -85,7 +93,10 @@ export async function getTree(db: Db): Promise<Tree> {
     db
       .select(storyCols)
       .from(story)
-      .orderBy(sql`${story.year} asc nulls last`, asc(story.createdAt)),
+      .orderBy(
+        sql`${story.year} asc nulls last, ${story.month} asc nulls first, ${story.day} asc nulls first`,
+        asc(story.createdAt),
+      ),
     db.select().from(storyPerson),
     loadUnionLinks(db),
   ])
