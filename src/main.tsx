@@ -3,12 +3,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { applyTheme, currentTheme } from '@/features/canvas/themeDom'
 
-// shadcn tokens switch on the .dark class; follow the OS setting.
-const dark = matchMedia('(prefers-color-scheme: dark)')
-const syncTheme = () => document.documentElement.classList.toggle('dark', dark.matches)
-syncTheme()
-dark.addEventListener('change', syncTheme)
+// shadcn tokens switch on the .dark class: the saved choice wins, else follow the OS setting.
+applyTheme(currentTheme())
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(currentTheme()))
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 

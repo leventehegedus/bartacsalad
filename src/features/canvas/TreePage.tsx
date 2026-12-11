@@ -14,6 +14,7 @@ import { api } from '@/lib/api'
 import { familyLine, restrictTree } from '@/lib/lineage'
 import { TimelineView } from '@/features/timeline/TimelineView'
 import { TreeCanvas } from './TreeCanvas'
+import { ThemeToggle } from './ThemeToggle'
 
 export function TreePage() {
   return (
@@ -99,6 +100,7 @@ function TreeView() {
           </Button>
           {tree.data && <ExportMenu tree={tree.data} />}
         </span>
+        <ThemeToggle />
         <Button
           variant="outline"
           size="sm"
