@@ -3,13 +3,18 @@ import { hu } from '@/content/hu'
 import { SearchBox } from './SearchBox'
 
 /** Chips for the chosen people plus a search box to add more. */
+/** Birth date as a hover hint next to a bare name. */
+const birthHint = (people: Person[], id: string) => people.find((p) => p.id === id)?.birthDate || undefined
+
 export function PeoplePicker({
   people,
   value,
   onChange,
   exclude,
   nameOf,
+  label = hu.stories.people,
 }: {
+  label?: string
   people: Person[]
   value: string[]
   onChange: (ids: string[]) => void
@@ -19,11 +24,15 @@ export function PeoplePicker({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-medium">{hu.stories.people}</span>
+      <span className="text-sm font-medium">{label}</span>
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1">
           {value.map((pid) => (
-            <li key={pid} className="rounded-ui flex items-center gap-1 border px-2 py-0.5 text-sm">
+            <li
+              key={pid}
+              title={birthHint(people, pid)}
+              className="rounded-ui flex items-center gap-1 border px-2 py-0.5 text-sm"
+            >
               {nameOf(pid)}
               <button
                 type="button"
@@ -46,28 +55,38 @@ export function PeoplePicker({
   )
 }
 
-/** "Érintett családtagok: A, B": names link to their profiles, the open profile's person is highlighted. */
+/** "Érintett családtagok: A, B": names link to their profiles (birth date on hover), the open profile's person is highlighted. */
 export function PeopleLinks({
   ids,
   currentId,
+  people,
   nameOf,
   onSelect,
+  label = hu.stories.people,
 }: {
   ids: string[]
   currentId?: string
+  people: Person[]
   nameOf: (id: string) => string
   onSelect: (id: string) => void
+  label?: string
 }) {
   return (
     <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
-      {hu.stories.people}:
+      {label}:
       {ids.map((pid) =>
         pid === currentId ? (
-          <span key={pid} className="text-foreground font-medium">
+          <span key={pid} title={birthHint(people, pid)} className="text-foreground font-medium">
             {nameOf(pid)}
           </span>
         ) : (
-          <button key={pid} type="button" className="relative z-10 underline" onClick={() => onSelect(pid)}>
+          <button
+            key={pid}
+            type="button"
+            title={birthHint(people, pid)}
+            className="relative z-10 underline"
+            onClick={() => onSelect(pid)}
+          >
             {nameOf(pid)}
           </button>
         ),

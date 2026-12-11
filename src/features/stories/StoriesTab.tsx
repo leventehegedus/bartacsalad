@@ -28,6 +28,8 @@ const out = z.unknown()
 type Ctx = PeopleCtx & { personId: string; photos: Photo[] }
 type StoryValues = StoryDate & { title: string; text: string; people: string[] }
 
+type CardCtx = PeopleCtx & { photos: Photo[]; personId?: string }
+
 function StoryForm({
   id,
   ctx,
@@ -36,13 +38,13 @@ function StoryForm({
   onCancel,
 }: {
   id: string
-  ctx: Ctx
+  ctx: CardCtx
   story?: Story
   /** Resolves true when saved; the form keeps its text otherwise. */
   onSave: (v: StoryValues) => Promise<boolean | undefined>
   onCancel?: () => void
 }) {
-  const owner = story?.personId ?? ctx.personId
+  const owner = story?.personId ?? ctx.personId ?? ''
   const [title, setTitle] = useState(story?.title ?? '')
   const [date, setDate] = useState(story ? formatStoryDate(story) : '')
   const [text, setText] = useState(story?.text ?? '')
@@ -125,6 +127,7 @@ export function StoryView({
       <PeopleLinks
         ids={[story.personId, ...story.people]}
         currentId={ctx.personId}
+        people={ctx.people}
         nameOf={ctx.nameOf}
         onSelect={ctx.onSelect}
       />
@@ -149,12 +152,13 @@ export function StoryView({
           ))}
         </ul>
       )}
-      <Viewer photos={photos} index={open} onIndex={setOpen} />
+      <Viewer photos={photos} index={open} onIndex={setOpen} ctx={ctx} />
     </div>
   )
 }
 
-function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
+/** A story with its edit, delete and photo upload controls; used in profiles and the timeline. */
+export function StoryCard({ story, ctx }: { story: Story; ctx: CardCtx }) {
   const { run, canEdit } = useEdit()
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -167,21 +171,24 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
     })
   if (editing)
     return (
-      <li className="rounded-ui border p-3">
-        <StoryForm
-          id={story.id}
-          ctx={ctx}
-          story={story}
-          onCancel={() => setEditing(false)}
-          onSave={(v) => call('PATCH', v).then((saved) => (saved && setEditing(false), saved))}
-        />
-      </li>
+      <StoryForm
+        id={story.id}
+        ctx={ctx}
+        story={story}
+        onCancel={() => setEditing(false)}
+        onSave={(v) => call('PATCH', v).then((saved) => (saved && setEditing(false), saved))}
+      />
     )
   return (
-    <li className="rounded-ui flex flex-col gap-2 border p-3">
+    <div className="flex flex-col gap-2">
       <StoryView story={story} ctx={ctx} />
       {canEdit && (
-        <Uploader personId={story.personId} storyId={story.id} year={story.year} label={hu.stories.addPhotos} />
+        <Uploader
+          personId={story.personId}
+          storyId={story.id}
+          year={story.year}
+          label={hu.stories.addPhotos}
+        />
       )}
       {canEdit && (
         <div className="flex gap-1">
@@ -215,7 +222,7 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </li>
+    </div>
   )
 }
 
@@ -245,7 +252,9 @@ export function StoriesTab({ stories, ...ctx }: Ctx & { stories: Story[] }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {stories.map((s) => (
-            <StoryItem key={JSON.stringify(s)} story={s} ctx={ctx} />
+            <li key={JSON.stringify(s)} className="rounded-ui border p-3">
+              <StoryCard story={s} ctx={ctx} />
+            </li>
           ))}
         </ul>
       )}

@@ -95,6 +95,7 @@ export const hu = {
     delete: 'Kép törlése',
     deleteBody: 'Biztosan törlöd a képet? Ez nem vonható vissza.',
     empty: 'Még nincs kép',
+    people: 'A képen szerepel',
     open: 'Kép megnyitása',
     prev: 'Előző',
     next: 'Következő',
@@ -106,7 +107,8 @@ export const hu = {
     text: 'Leírás',
     date: 'Dátum',
     datePlaceholder: 'pl. 1975 vagy 1975.06.12',
-    dateInvalid: 'Év (1800-tól az idei évig), év.hónap vagy év.hónap.nap, például 1975.06.12, vagy maradjon üres',
+    dateInvalid:
+      'Év (1800-tól az idei évig), év.hónap vagy év.hónap.nap, például 1975.06.12, vagy maradjon üres',
     open: 'Történet megnyitása',
     unknownYear: 'Ismeretlen év',
     edit: 'Szerkesztés',

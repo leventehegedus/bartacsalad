@@ -95,7 +95,8 @@ export function timelineGroups<T extends TimelinePerson>(
   return groups
 }
 
-export type TimelineRow<T, E> = { kind: 'person'; entry: TimelineEntry<T> } | { kind: 'event'; year: number; event: E }
+export type TimelineRow<T, E> =
+  { kind: 'person'; entry: TimelineEntry<T> } | { kind: 'event'; year: number; event: E }
 export type TimelineSection<T, E> = { decade: number | null; rows: TimelineRow<T, E>[] }
 
 /**
@@ -119,7 +120,9 @@ export function withEvents<T, E>(
     .map(([decade, rows]) => ({
       decade,
       // stable sort: people keep their order, and come before events of the same year
-      rows: rows.toSorted((a, b) => rowYear(a) - rowYear(b) || Number(a.kind === 'event') - Number(b.kind === 'event')),
+      rows: rows.toSorted(
+        (a, b) => rowYear(a) - rowYear(b) || Number(a.kind === 'event') - Number(b.kind === 'event'),
+      ),
     }))
     .toSorted((a, b) => (a.decade ?? Infinity) - (b.decade ?? Infinity))
 }

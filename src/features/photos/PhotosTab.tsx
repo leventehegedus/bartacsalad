@@ -163,12 +163,22 @@ function PhotoCard({
         </button>
         <span className="text-sm font-medium">{photo.year ?? hu.photos.unknownYear}</span>
         {photo.description && <span className="text-sm">{photo.description}</span>}
-        <PeopleLinks ids={everyone} currentId={person.id} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
+        <PeopleLinks
+          ids={everyone}
+          currentId={person.id}
+          people={ctx.people}
+          nameOf={ctx.nameOf}
+          onSelect={ctx.onSelect}
+        />
       </li>
     )
   const save = () =>
     void run(async () => {
-      await api('PATCH', `/photos/${photo.id}`, photoOut, { year: parsedYear, description: desc, people: tagged })
+      await api('PATCH', `/photos/${photo.id}`, photoOut, {
+        year: parsedYear,
+        description: desc,
+        people: tagged,
+      })
       await qc.invalidateQueries({ queryKey: treeKey })
     })
   return (
@@ -203,9 +213,10 @@ function PhotoCard({
         <Input id={`pd-${photo.id}`} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </div>
       {!isOwner && (
-        <PeopleLinks ids={[photo.personId]} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
+        <PeopleLinks ids={[photo.personId]} people={ctx.people} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
       )}
       <PeoplePicker
+        label={hu.photos.people}
         people={ctx.people}
         value={tagged}
         onChange={setTagged}
@@ -261,19 +272,56 @@ function PhotoCard({
   )
 }
 
+/** Who is in the photo: editors tag people right here (saved at once), viewers see links. */
+function PhotoPeople({ photo, ctx, onLeave }: { photo: Photo; ctx: PeopleCtx; onLeave: () => void }) {
+  const { run, canEdit } = useEdit()
+  const qc = useQueryClient()
+  if (!canEdit)
+    return photo.people.length ? (
+      <PeopleLinks
+        ids={photo.people}
+        label={hu.photos.people}
+        people={ctx.people}
+        nameOf={ctx.nameOf}
+        onSelect={(id) => {
+          onLeave()
+          ctx.onSelect(id)
+        }}
+      />
+    ) : null
+  return (
+    <PeoplePicker
+      label={hu.photos.people}
+      people={ctx.people}
+      value={photo.people}
+      exclude={photo.personId}
+      nameOf={ctx.nameOf}
+      onChange={(people) =>
+        void run(async () => {
+          await api('PATCH', `/photos/${photo.id}`, photoOut, { people })
+          await qc.invalidateQueries({ queryKey: treeKey })
+        })
+      }
+    />
+  )
+}
+
 export function Viewer({
   photos,
   index,
   onIndex,
+  ctx,
 }: {
   photos: Photo[]
   index: number | null
   onIndex: (i: number | null) => void
+  ctx: PeopleCtx
 }) {
   const photo = index === null ? undefined : photos[index]
   useEffect(() => {
     if (index === null) return
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return // typing a name
       if (e.key === 'ArrowRight') onIndex(Math.min(photos.length - 1, index + 1))
       if (e.key === 'ArrowLeft') onIndex(Math.max(0, index - 1))
     }
@@ -292,8 +340,9 @@ export function Viewer({
             <img
               src={photoUrl(photo.id, 'full')}
               alt={photo.description}
-              className="max-h-[70svh] w-full object-contain"
+              className="max-h-[65svh] w-full object-contain"
             />
+            <PhotoPeople photo={photo} ctx={ctx} onLeave={() => onIndex(null)} />
             <DialogFooter>
               <Button variant="outline" disabled={index === 0} onClick={() => onIndex(index - 1)}>
                 {hu.photos.prev}
@@ -335,7 +384,7 @@ export function PhotosTab({ person, photos, ctx }: { person: Person; photos: Pho
           ))}
         </ul>
       )}
-      <Viewer photos={sorted} index={open} onIndex={setOpen} />
+      <Viewer photos={sorted} index={open} onIndex={setOpen} ctx={ctx} />
     </div>
   )
 }

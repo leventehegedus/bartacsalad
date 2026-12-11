@@ -10,9 +10,9 @@ import { formatStoryDate } from '@/lib/dates'
 import { nameLookup } from '@/lib/people'
 import { photoUrl } from '@/lib/photos'
 import { timelineGroups, withEvents } from '@/lib/timeline'
-import type { PeopleCtx } from '../photos/PhotosTab'
+import { Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks } from '../search/PeoplePicker'
-import { StoryView } from '../stories/StoriesTab'
+import { StoryCard } from '../stories/StoriesTab'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -197,7 +197,15 @@ export function TimelineView({ people, unions, stories, photos, only, selectedId
   )
 }
 
-function EventRow({ year, event, ctx }: { year: number; event: Event; ctx: PeopleCtx & { photos: Photo[] } }) {
+function EventRow({
+  year,
+  event,
+  ctx,
+}: {
+  year: number
+  event: Event
+  ctx: PeopleCtx & { photos: Photo[] }
+}) {
   const [open, setOpen] = useState(false)
   const ids =
     event.kind === 'story'
@@ -212,12 +220,19 @@ function EventRow({ year, event, ctx }: { year: number; event: Event; ctx: Peopl
         {event.kind === 'story' ? (
           <BookOpen aria-label={hu.timeline.story} className="text-muted-foreground mt-0.5 size-4 shrink-0" />
         ) : (
-          <img
-            src={photoUrl(event.photo.id, 'thumb')}
-            alt={event.photo.description || hu.timeline.photo}
-            loading="lazy"
-            className="rounded-ui size-16 shrink-0 object-cover"
-          />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={`${hu.photos.open}: ${event.photo.description || year}`}
+            className="rounded-ui shrink-0 overflow-hidden"
+          >
+            <img
+              src={photoUrl(event.photo.id, 'thumb')}
+              alt={event.photo.description || hu.timeline.photo}
+              loading="lazy"
+              className="size-16 object-cover"
+            />
+          </button>
         )}
         <span className="flex min-w-0 flex-col gap-1">
           {event.kind === 'story' ? (
@@ -232,15 +247,23 @@ function EventRow({ year, event, ctx }: { year: number; event: Event; ctx: Peopl
           ) : (
             event.photo.description && <span className="text-sm">{event.photo.description}</span>
           )}
-          <PeopleLinks ids={ids} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
+          <PeopleLinks ids={ids} people={ctx.people} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
         </span>
       </div>
+      {event.kind === 'photo' && (
+        <Viewer
+          photos={[event.photo]}
+          index={open ? 0 : null}
+          onIndex={(i) => setOpen(i !== null)}
+          ctx={ctx}
+        />
+      )}
       {event.kind === 'story' && (
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
             <DialogTitle className="sr-only">{event.story.title}</DialogTitle>
             <DialogDescription className="sr-only">{hu.timeline.story}</DialogDescription>
-            <StoryView
+            <StoryCard
               story={event.story}
               ctx={{
                 ...ctx,

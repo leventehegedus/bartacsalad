@@ -315,8 +315,13 @@ describe('timelineGroups', () => {
     expect(est.get('halott')).toBe(1880)
     expect(est.has('apa')).toBe(false)
     const groups = timelineGroups(people, unions)
-    expect(groups.find((g) => g.decade === 1920)?.people).toEqual([{ person: people[2], estimated: true, year: 1929 }])
-    expect(groups.at(-1)).toEqual({ decade: null, people: [{ person: people[5], estimated: false, year: null }] })
+    expect(groups.find((g) => g.decade === 1920)?.people).toEqual([
+      { person: people[2], estimated: true, year: 1929 },
+    ])
+    expect(groups.at(-1)).toEqual({
+      decade: null,
+      people: [{ person: people[5], estimated: false, year: null }],
+    })
   })
 })
 
@@ -330,7 +335,8 @@ describe('withEvents', () => {
       { year: 1941, event: 'háború' },
       { year: null, event: 'év nélkül' },
     ])
-    const label = (r: (typeof rows)[number]['rows'][number]) => (r.kind === 'event' ? r.event : r.entry.person.name)
+    const label = (r: (typeof rows)[number]['rows'][number]) =>
+      r.kind === 'event' ? r.event : r.entry.person.name
     expect(rows.map((s) => [s.decade, s.rows.map(label)])).toEqual([
       [1940, ['háború', 'Béla']],
       [1950, ['költözés']],
@@ -429,12 +435,12 @@ describe('nameLookup', () => {
   it('names unnamed and unknown people', () => {
     const nameOf = nameLookup(
       [
-        { id: 'a', name: 'Anna', birthDate: '' },
-        { id: 'b', name: '', birthDate: '1950' },
+        { id: 'a', name: 'Anna' },
+        { id: 'b', name: '' },
       ],
       'Névtelen',
     )
-    expect([nameOf('a'), nameOf('b'), nameOf('x')]).toEqual(['Anna', 'Névtelen (1950)', 'Névtelen'])
+    expect([nameOf('a'), nameOf('b'), nameOf('x')]).toEqual(['Anna', 'Névtelen', 'Névtelen'])
   })
 })
 

@@ -409,7 +409,9 @@ describe('photos', () => {
       await call('PATCH', `/photos/${ph.id}`, { people: [sis, me, sis] }),
     )
     expect(tagged.people).toEqual([sis])
-    expect((await json<Ph & { people: string[] }>(await call('PATCH', `/photos/${ph.id}`, { year: 2000 }))).people).toEqual([sis])
+    expect(
+      (await json<Ph & { people: string[] }>(await call('PATCH', `/photos/${ph.id}`, { year: 2000 }))).people,
+    ).toEqual([sis])
     const tree = await json<Tree>(await call('GET', '/tree'))
     expect(tree.photos).toMatchObject([{ id: ph.id, people: [sis], storyId: null }])
   })
@@ -477,7 +479,9 @@ describe('stories', () => {
       await call('PATCH', `/stories/${late.id}`, { year: null, month: null, day: null, title: 'Átírva' }),
     )
     expect(edited).toMatchObject({ year: null, title: 'Átírva', text: 'Hosszú leírás' })
-    expect((await call('DELETE', `/stories/${late.id}`, undefined, { cookie: viewerCookie })).status).toBe(403)
+    expect((await call('DELETE', `/stories/${late.id}`, undefined, { cookie: viewerCookie })).status).toBe(
+      403,
+    )
     expect((await call('DELETE', `/stories/${late.id}`)).status).toBe(200)
     expect((await call('DELETE', `/stories/${late.id}`)).status).toBe(404)
     await call('DELETE', `/people/${me}`)
@@ -497,7 +501,10 @@ describe('stories', () => {
       await call('PATCH', `/stories/${st.id}`, { people: [bro] }),
     )
     expect(moved.people).toEqual([bro])
-    expect((await json<St & { people: string[] }>(await call('PATCH', `/stories/${st.id}`, { title: 'Új cím' }))).people).toEqual([bro])
+    expect(
+      (await json<St & { people: string[] }>(await call('PATCH', `/stories/${st.id}`, { title: 'Új cím' })))
+        .people,
+    ).toEqual([bro])
     await call('DELETE', `/people/${bro}`)
     const tree = await json<Tree>(await call('GET', '/tree'))
     expect(tree.stories).toMatchObject([{ id: st.id, personId: me, people: [] }])

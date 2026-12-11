@@ -22,7 +22,18 @@ import type {
 import { schema, type Db } from './db/client.js'
 import { AppError } from './errors.js'
 
-const { person, field, union, unionPartner, unionChild, photo, photoPerson, story, storyPerson, loginAttempt } = schema
+const {
+  person,
+  field,
+  union,
+  unionPartner,
+  unionChild,
+  photo,
+  photoPerson,
+  story,
+  storyPerson,
+  loginAttempt,
+} = schema
 const newId = () => crypto.randomUUID()
 
 const personCols = {
@@ -101,8 +112,16 @@ export async function getTree(db: Db): Promise<Tree> {
     loadUnionLinks(db),
   ])
   const byId = new Map(links.map((l) => [l.id, l]))
-  const byStory = groupTags(storyTags, (t) => t.storyId, (t) => t.personId)
-  const byPhoto = groupTags(photoTags, (t) => t.photoId, (t) => t.personId)
+  const byStory = groupTags(
+    storyTags,
+    (t) => t.storyId,
+    (t) => t.personId,
+  )
+  const byPhoto = groupTags(
+    photoTags,
+    (t) => t.photoId,
+    (t) => t.personId,
+  )
   const stories = storyRows.map((s) => ({ ...s, people: byStory.get(s.id) ?? [] }))
   const photos = photoRows.map((p) => ({ ...p, people: byPhoto.get(p.id) ?? [] }))
   return {
