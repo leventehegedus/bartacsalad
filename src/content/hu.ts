@@ -17,6 +17,7 @@ export const hu = {
     failed: 'A belépés nem sikerült',
   },
   logout: 'Kilépés',
+  theme: { toDark: 'Sötét mód', toLight: 'Világos mód' },
   tree: {
     search: 'Keresés név szerint',
     searchNone: 'Nincs ilyen név',

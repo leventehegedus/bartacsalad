@@ -3,6 +3,7 @@ import { dateProblems, parseDate } from './dates.js'
 import { validateAddChild, validateAddPartner, validateNewUnion, type UnionLinks } from './graph.js'
 import { ImportError, parseFamilyFile } from './import.js'
 import { cardsOverlap, findFreeSlot, GRID, NODE_H, NODE_W, snapToFreeCells } from './placement.js'
+import { otherTheme, parseTheme, resolveTheme } from './theme.js'
 
 describe('parseDate', () => {
   it.each([
@@ -526,5 +527,23 @@ describe('snapToFreeCells', () => {
     )!
     expect(out.every((c) => !cardsOverlap(c, others[0]!))).toBe(true)
     expect(out[1]!.x - out[0]!.x).toBe(200)
+  })
+})
+
+describe('theme', () => {
+  it('accepts only known stored values', () => {
+    expect(parseTheme('dark')).toBe('dark')
+    expect(parseTheme('light')).toBe('light')
+    expect(parseTheme('<script>')).toBeNull()
+    expect(parseTheme(null)).toBeNull()
+  })
+  it('prefers the saved choice over the OS', () => {
+    expect(resolveTheme('light', true)).toBe('light')
+    expect(resolveTheme(null, true)).toBe('dark')
+    expect(resolveTheme(null, false)).toBe('light')
+  })
+  it('toggles', () => {
+    expect(otherTheme('dark')).toBe('light')
+    expect(otherTheme('light')).toBe('dark')
   })
 })
