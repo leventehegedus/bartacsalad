@@ -4,6 +4,7 @@ import type { Tree } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hu } from '@/content/hu'
+import { personLabel } from '@/lib/people'
 import { PhotosTab } from '../photos/PhotosTab'
 import { StoriesTab } from '../stories/StoriesTab'
 import { DataTab } from './DataTab'
@@ -84,7 +85,10 @@ export function PersonPanel({
               personId={p.id}
               stories={tree.stories.filter((s) => s.personId === p.id || s.people.includes(p.id))}
               people={tree.people}
-              nameOf={(id) => byId.get(id)?.name || hu.tree.untitled}
+              nameOf={(id) => {
+                const o = byId.get(id)
+                return o ? personLabel({ ...o, name: o.name || hu.tree.untitled }) : hu.tree.untitled
+              }}
               onSelect={onSelect}
             />
           </TabsContent>

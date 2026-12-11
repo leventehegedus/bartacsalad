@@ -25,8 +25,6 @@ const out = z.unknown()
 
 type Ctx = { personId: string; people: Person[]; nameOf: (id: string) => string; onSelect: (id: string) => void }
 
-/** Everyone the story is about except the person whose profile is open. */
-const others = (s: Story, personId: string) => [s.personId, ...s.people].filter((id) => id !== personId)
 
 function StoryForm({
   id,
@@ -145,16 +143,20 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
     <li className="flex flex-col gap-1 border p-3">
       <span className="text-sm font-medium">{story.year ?? hu.stories.unknownYear}</span>
       <p className="text-sm break-words whitespace-pre-wrap">{story.text}</p>
-      {others(story, ctx.personId).length > 0 && (
-        <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
-          {hu.stories.people}:
-          {others(story, ctx.personId).map((pid) => (
+      <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
+        {hu.stories.people}:
+        {[story.personId, ...story.people].map((pid) =>
+          pid === ctx.personId ? (
+            <span key={pid} className="text-foreground font-medium">
+              {ctx.nameOf(pid)}
+            </span>
+          ) : (
             <button key={pid} type="button" className="underline" onClick={() => ctx.onSelect(pid)}>
               {ctx.nameOf(pid)}
             </button>
-          ))}
-        </p>
-      )}
+          ),
+        )}
+      </p>
       {canEdit && (
         <div className="flex gap-1">
           <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>
