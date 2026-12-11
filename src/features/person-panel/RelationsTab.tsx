@@ -131,7 +131,7 @@ export function RelationsTab({
             <Label htmlFor="rel-union">{hu.panel.withPartner}</Label>
             <select
               id="rel-union"
-              className="border-input bg-background h-10 rounded-none border px-2 text-sm"
+              className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
               value={chosenUnion}
               onChange={(e) => setUnionId(e.target.value)}
             >
@@ -161,7 +161,7 @@ export function RelationsTab({
           <Label htmlFor="link-type">{hu.panel.linkAs}</Label>
           <select
             id="link-type"
-            className="border-input bg-background h-10 rounded-none border px-2 text-sm"
+            className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
             value={linkType}
             onChange={(e) => setLinkType(e.target.value as RelativeType)}
           >

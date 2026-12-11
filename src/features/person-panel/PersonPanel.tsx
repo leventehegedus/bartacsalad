@@ -50,7 +50,7 @@ export function PersonPanel({
         </span>
       </div>
       <Tabs defaultValue="data" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-4 mt-4">
+        <TabsList className="mx-4 mt-4 grid w-auto grid-cols-3">
           <TabsTrigger value="data">{hu.panel.tabs.data}</TabsTrigger>
           <TabsTrigger value="photos">{hu.panel.tabs.photos}</TabsTrigger>
           <TabsTrigger value="relations">{hu.panel.tabs.relations}</TabsTrigger>

@@ -1,6 +1,7 @@
-import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
 import { memo } from 'react'
 import { hu } from '@/content/hu'
+import { childPath, partnerPath } from '@/lib/connectors'
 import { NODE_H, NODE_W } from '@/lib/placement'
 import { lifeText } from '@/lib/people'
 import { photoUrl } from '@/lib/photos'
@@ -13,16 +14,20 @@ type PersonProps = NodeProps & { data: Extract<FlowNode, { type: 'person' }>['da
 export const PersonNode = memo(function PersonNode({ data }: PersonProps) {
   const { person: p, dim, selected } = data
   const life = lifeText(p)
+  const places = lifeText({ birthDate: p.birthPlace, deathDate: p.deathPlace })
+  // photo + places + 2-line name: tighten so the card still fits NODE_H
+  const compact = !!p.profilePhotoId && !!places
   return (
     <div
       style={{ width: NODE_W, height: NODE_H }}
       className={cn(
-        'flex cursor-pointer flex-col items-center justify-center gap-1 rounded-none border px-2 text-center text-xs',
+        'flex cursor-pointer flex-col items-center justify-center rounded-ui border px-2 text-center text-xs',
+        compact ? 'gap-0.5' : 'gap-1',
         sexClass[p.sex],
         selected && 'outline-foreground outline-[3px] outline-offset-2',
         dim && 'opacity-25',
       )}
-      title={[p.name, life, p.occupation, p.note].filter(Boolean).join('\n')}
+      title={[p.name, life, places, p.occupation, p.note].filter(Boolean).join('\n')}
     >
       <Handle id="t" type="target" position={Position.Top} className="!invisible" />
       <Handle id="l" type="target" position={Position.Left} className="!invisible" />
@@ -34,18 +39,20 @@ export const PersonNode = memo(function PersonNode({ data }: PersonProps) {
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="size-10 shrink-0 border object-cover"
+          className={cn('shrink-0 border object-cover', compact ? 'size-8' : 'size-10')}
         />
       )}
       <div className="line-clamp-2 text-[15px] leading-tight font-medium tracking-[-0.02em]">
         {p.name || hu.tree.untitled}
       </div>
       {life && <div className="font-mono text-[10.5px]">{life}</div>}
+      {places && <div className="line-clamp-1 text-[11px]">{places}</div>}
       {p.occupation && (
         <div
-          className={
-            p.profilePhotoId ? 'line-clamp-1 text-[11px] opacity-75' : 'line-clamp-3 text-[11px] opacity-75'
-          }
+          className={cn(
+            'text-[11px] opacity-75',
+            p.profilePhotoId ? 'line-clamp-1' : places ? 'line-clamp-2' : 'line-clamp-3',
+          )}
         >
           {p.occupation}
         </div>
@@ -69,4 +76,12 @@ export const UnionNode = memo(function UnionNode({ data }: UnionProps) {
       )}
     </div>
   )
+})
+
+export const PartnerEdge = memo(function PartnerEdge({ sourceX, sourceY, targetX, targetY }: EdgeProps) {
+  return <BaseEdge path={partnerPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY })} />
+})
+
+export const ChildEdge = memo(function ChildEdge({ sourceX, sourceY, targetX, targetY }: EdgeProps) {
+  return <BaseEdge path={childPath({ x: sourceX, y: sourceY }, { x: targetX, y: targetY })} />
 })

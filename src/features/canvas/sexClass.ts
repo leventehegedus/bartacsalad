@@ -1,6 +1,6 @@
-// Card colours by sex, shared by the canvas and the timeline: men green, women white.
+// Card colours by sex, shared by the canvas and the timeline: men indigo, women terracotta.
 export const sexClass = {
-  m: 'bg-[#22c55e] border-[#171717]/40 text-[#171717]',
-  f: 'bg-white border-[#171717]/40 text-[#171717]',
-  u: 'bg-[#f2f2f2] border-[#171717]/35 text-[#171717] dark:bg-[#262626] dark:border-white/25 dark:text-white',
+  m: 'bg-[#18206f] border-[#17255a] text-[#f5e2c8]',
+  f: 'bg-[#d88373] border-[#17255a]/50 text-[#17255a]',
+  u: 'bg-[#fbf3e9] border-[#17255a]/40 text-[#17255a] dark:bg-[#253264] dark:border-[#f5e2c8]/25 dark:text-[#f5e2c8]',
 } as const

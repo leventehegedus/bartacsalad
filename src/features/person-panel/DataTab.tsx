@@ -1,211 +1,175 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useState } from 'react'
-import { useFieldArray, useForm } from 'react-hook-form'
-import type { z } from 'zod'
+import { Pencil, Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { fieldsInput, personCreateInput, type Field, type Person, type Union } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { hu } from '@/content/hu'
 import { noteLinks } from '@/lib/people'
 import { useEdit } from '../edit/EditProvider'
 import type { PersonPatchValues } from '../edit/ops'
 
-const formSchema = personCreateInput.omit({ x: true, y: true, profilePhotoId: true })
-type PersonForm = z.infer<typeof formSchema>
-const pick = (p: Person): Required<PersonForm> => ({
-  name: p.name,
-  sex: p.sex,
-  birthDate: p.birthDate,
-  birthPlace: p.birthPlace,
-  deathDate: p.deathDate,
-  deathPlace: p.deathPlace,
-  occupation: p.occupation,
-  note: p.note,
-})
+type Kind = 'text' | 'textarea' | 'sex'
+type Spec = { label: string; initial: string; kind?: Kind }
 
-function TextField({
-  id,
-  label,
-  ...rest
-}: { id: string; label: string } & React.ComponentProps<typeof Input>) {
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} {...rest} />
-    </div>
-  )
+const SEXES = ['m', 'f', 'u'] as const
+
+/** Person fields below the name, in display order; `filled` decides list row vs. "add" button. */
+const STANDARD = [
+  { key: 'birthDate', label: hu.panel.birth },
+  { key: 'birthPlace', label: hu.panel.birthPlace },
+  { key: 'deathDate', label: hu.panel.death },
+  { key: 'deathPlace', label: hu.panel.deathPlace },
+  { key: 'occupation', label: hu.panel.job },
+  { key: 'sex', label: hu.panel.sex, kind: 'sex' },
+  { key: 'note', label: hu.panel.note, kind: 'textarea' },
+] as const satisfies readonly { key: keyof PersonPatchValues; label: string; kind?: Kind }[]
+type StandardKey = (typeof STANDARD)[number]['key']
+const filled = (p: Person, key: StandardKey) => (key === 'sex' ? p.sex !== 'u' : !!p[key].trim())
+
+function Links({ note }: { note: string }) {
+  return noteLinks(note).map((u) => (
+    <a
+      key={u}
+      href={u}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary block text-xs break-all underline"
+    >
+      {u}
+    </a>
+  ))
 }
 
-function PersonForm({ person }: { person: Person }) {
-  const { run, ops } = useEdit()
-  const form = useForm<PersonForm>({ resolver: zodResolver(formSchema), defaultValues: pick(person) })
-  const { register, handleSubmit, reset, formState } = form
-  useEffect(() => reset(pick(person), { keepDirtyValues: true }), [person, reset])
-  const submit = handleSubmit(async (values) => {
-    const dirty = formState.dirtyFields
-    const patch = Object.fromEntries(
-      Object.keys(dirty).map((k) => [k, values[k as keyof PersonForm]]),
-    ) as PersonPatchValues
-    if (!Object.keys(patch).length) return
-    const undo = await run(() => ops.patchPerson(person.id, patch))
-    void undo
-    reset(values)
-  })
-  const links = noteLinks(person.note)
+/** Inline form for one or more values. Enter saves, Escape cancels. */
+function Editor({
+  specs,
+  onSave,
+  onClose,
+  valid = () => true,
+  children,
+}: {
+  specs: Spec[]
+  onSave: (values: string[]) => Promise<unknown>
+  onClose: () => void
+  valid?: (values: string[]) => boolean
+  children?: ReactNode
+}) {
+  const [values, setValues] = useState(specs.map((s) => s.initial))
+  const [bad, setBad] = useState(false)
+  const set = (i: number, v: string) => setValues((vs) => vs.map((x, j) => (j === i ? v : x)))
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <TextField id="f-name" label={hu.panel.name} {...register('name')} />
-      <TextField id="f-birth" label={hu.panel.birth} {...register('birthDate')} />
-      <TextField id="f-birthp" label={hu.panel.birthPlace} {...register('birthPlace')} />
-      <TextField id="f-death" label={hu.panel.death} {...register('deathDate')} />
-      <TextField id="f-deathp" label={hu.panel.deathPlace} {...register('deathPlace')} />
-      <TextField id="f-job" label={hu.panel.job} {...register('occupation')} />
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="f-sex">{hu.panel.sex}</Label>
-        <select
-          id="f-sex"
-          className="border-input bg-background h-10 rounded-none border px-2 text-sm"
-          {...register('sex')}
-        >
-          {(['m', 'f', 'u'] as const).map((s) => (
-            <option key={s} value={s}>
-              {hu.panel.sexLabels[s]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="f-note">{hu.panel.note}</Label>
-        <Textarea id="f-note" rows={3} {...register('note')} />
-        {links.map((u) => (
-          <a
-            key={u}
-            href={u}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary text-xs break-all underline"
+    <form
+      className="flex flex-col gap-1"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        if (!valid(values)) return setBad(true)
+        await onSave(values)
+        onClose()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation() // Escape on the canvas closes the whole panel
+        onClose()
+      }}
+    >
+      {specs.map((s, i) =>
+        s.kind === 'textarea' ? (
+          <Textarea
+            key={s.label}
+            aria-label={s.label}
+            rows={3}
+            autoFocus={i === 0}
+            value={values[i]}
+            onChange={(e) => set(i, e.target.value)}
+          />
+        ) : s.kind === 'sex' ? (
+          <select
+            key={s.label}
+            aria-label={s.label}
+            autoFocus={i === 0}
+            className="border-input bg-background h-9 rounded-ui border px-2 text-sm"
+            value={values[i]}
+            onChange={(e) => set(i, e.target.value)}
           >
-            {u}
-          </a>
-        ))}
-      </div>
-      {Object.keys(formState.errors).length > 0 && (
+            {SEXES.map((x) => (
+              <option key={x} value={x}>
+                {hu.panel.sexLabels[x]}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            key={s.label}
+            aria-label={s.label}
+            placeholder={s.label}
+            autoFocus={i === 0}
+            value={values[i]}
+            onChange={(e) => set(i, e.target.value)}
+          />
+        ),
+      )}
+      {bad && (
         <p role="alert" className="text-destructive text-sm">
           {hu.edit.failed}
         </p>
       )}
-      <Button type="submit" disabled={!formState.isDirty}>
-        {hu.panel.save}
-      </Button>
-    </form>
-  )
-}
-
-type FieldsForm = z.infer<typeof fieldsInput>
-
-function FieldsEditor({ person, fields }: { person: Person; fields: Field[] }) {
-  const { run, ops } = useEdit()
-  const initial = fields.map(({ label, value }) => ({ label, value }))
-  const form = useForm<Pick<FieldsForm, 'fields'>>({
-    resolver: zodResolver(fieldsInput.pick({ fields: true })),
-    defaultValues: { fields: initial },
-  })
-  const { control, register, handleSubmit, reset, formState } = form
-  const arr = useFieldArray({ control, name: 'fields' })
-  const sig = JSON.stringify(initial)
-  useEffect(
-    () => reset({ fields: JSON.parse(sig) as typeof initial }, { keepDirtyValues: true }),
-    [sig, reset],
-  )
-  const submit = handleSubmit(async (v) => {
-    await run(() => ops.setFields(person.id, v.fields))
-    reset(v)
-  })
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.customFields}</h3>
-      {arr.fields.map((f, i) => (
-        <div key={f.id} className="flex flex-col gap-1 border border-dashed p-2">
-          <Input
-            aria-label={hu.panel.fieldLabel}
-            placeholder={hu.panel.fieldLabel}
-            {...register(`fields.${i}.label`)}
-          />
-          <Input
-            aria-label={hu.panel.fieldValue}
-            placeholder={hu.panel.fieldValue}
-            {...register(`fields.${i}.value`)}
-          />
-          <div className="flex gap-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={i === 0}
-              onClick={() => arr.move(i, i - 1)}
-            >
-              {hu.panel.moveUp}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={i === arr.fields.length - 1}
-              onClick={() => arr.move(i, i + 1)}
-            >
-              {hu.panel.moveDown}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => arr.remove(i)}>
-              {hu.panel.removeField}
-            </Button>
-          </div>
-        </div>
-      ))}
-      {formState.errors.fields && (
-        <p role="alert" className="text-destructive text-sm">
-          {hu.edit.failed}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => arr.append({ label: '', value: '' })}
-        >
-          {hu.panel.addField}
-        </Button>
-        <Button type="submit" size="sm" disabled={!formState.isDirty}>
+      <div className="flex flex-wrap gap-1">
+        <Button type="submit" size="sm">
           {hu.panel.save}
         </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          {hu.panel.cancel}
+        </Button>
+        {children}
       </div>
     </form>
   )
 }
 
-function UnionDate({ union, otherName }: { union: Union; otherName: string }) {
-  const { run, ops } = useEdit()
-  const [v, setV] = useState(union.dateText)
-  const id = `u-${union.id}`
+/** Label | value row; the pencil shows on hover (always on touch screens) and opens `editor` in place. */
+function Row({
+  label,
+  children,
+  editor,
+  startOpen = false,
+}: {
+  label: string
+  children: ReactNode
+  editor: (close: () => void) => ReactNode
+  startOpen?: boolean
+}) {
+  const [open, setOpen] = useState(startOpen)
   return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{`${hu.panel.marriage}: ${otherName}`}</Label>
-      <div className="flex gap-2">
-        <Input id={id} value={v} onChange={(e) => setV(e.target.value)} />
-        <Button
-          type="button"
-          size="sm"
-          disabled={v === union.dateText}
-          onClick={() => void run(() => ops.setUnionDate(union.id, v))}
-        >
-          {hu.panel.save}
-        </Button>
-      </div>
+    <div className="grid grid-cols-[8rem_1fr] gap-2 border-b pb-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="group relative min-w-0 pr-7 break-words">
+        {open ? (
+          editor(() => setOpen(false))
+        ) : (
+          <>
+            {children}
+            <button
+              type="button"
+              aria-label={`${hu.panel.edit}: ${label}`}
+              title={hu.panel.edit}
+              onClick={() => setOpen(true)}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 absolute top-0 right-0 p-1 outline-none focus-visible:ring-2 pointer-fine:opacity-0"
+            >
+              <Pencil className="size-3.5" aria-hidden />
+            </button>
+          </>
+        )}
+      </dd>
     </div>
   )
 }
+
+const formSchema = personCreateInput.omit({ x: true, y: true, profilePhotoId: true })
+const validFor = (key: keyof typeof formSchema.shape) => (v: string[]) =>
+  formSchema.shape[key].safeParse(v[0]).success
+const validFields = (fields: { label: string; value: string }[]) =>
+  fieldsInput.shape.fields.safeParse(fields).success
 
 export function DataTab({
   person,
@@ -218,14 +182,176 @@ export function DataTab({
   unions: Union[]
   nameOf: (id: string) => string
 }) {
+  const { run, ops } = useEdit()
+  const [adding, setAdding] = useState<StandardKey | 'custom' | null>(null)
+  const patch = (key: keyof PersonPatchValues, value: string) =>
+    run(() => ops.patchPerson(person.id, { [key]: value } as PersonPatchValues))
+  const pairs = fields.map(({ label, value }) => ({ label, value }))
+  const saveFields = (next: typeof pairs) => run(() => ops.setFields(person.id, next))
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...pairs]
+    ;[next[i], next[i + d]] = [next[i + d]!, next[i]!]
+    return saveFields(next)
+  }
+  const missing = STANDARD.filter((s) => !filled(person, s.key))
+  const addingSpec = STANDARD.find((s) => s.key === adding)
+
   return (
     <div className="flex flex-col gap-5">
-      <PersonForm person={person} />
-      {unions.map((u) => {
-        const other = u.partners.find((x) => x !== person.id)
-        return other ? <UnionDate key={`${u.id}:${u.dateText}`} union={u} otherName={nameOf(other)} /> : null
-      })}
-      <FieldsEditor key={person.id} person={person} fields={fields} />
+      <dl className="flex flex-col gap-2 text-sm">
+        <Row
+          label={hu.panel.name}
+          // a just-created person opens with the name ready to type
+          startOpen={person.name === hu.panel.newPersonName}
+          editor={(close) => (
+            <Editor
+              specs={[{ label: hu.panel.name, initial: person.name }]}
+              valid={validFor('name')}
+              onSave={([v]) => patch('name', v!)}
+              onClose={close}
+            />
+          )}
+        >
+          {person.name || hu.tree.untitled}
+        </Row>
+        {STANDARD.filter((s) => filled(person, s.key)).map((s) => (
+          <Row
+            key={s.key}
+            label={s.label}
+            editor={(close) => (
+              <Editor
+                specs={[{ label: s.label, initial: person[s.key], kind: 'kind' in s ? s.kind : undefined }]}
+                valid={validFor(s.key)}
+                onSave={([v]) => patch(s.key, v!)}
+                onClose={close}
+              />
+            )}
+          >
+            {s.key === 'sex' ? (
+              hu.panel.sexLabels[person.sex]
+            ) : s.key === 'note' ? (
+              <span className="whitespace-pre-wrap">
+                {person.note}
+                <Links note={person.note} />
+              </span>
+            ) : (
+              person[s.key]
+            )}
+          </Row>
+        ))}
+        {unions.map((u) => {
+          const other = u.partners.find((x) => x !== person.id)
+          if (!other) return null
+          const name = nameOf(other) || hu.tree.untitled
+          const label = `${hu.panel.marriage}: ${name}`
+          return (
+            <Row
+              key={u.id}
+              label={hu.panel.marriage}
+              editor={(close) => (
+                <Editor
+                  specs={[{ label, initial: u.dateText }]}
+                  onSave={([v]) => run(() => ops.setUnionDate(u.id, v!))}
+                  onClose={close}
+                />
+              )}
+            >
+              {u.dateText.trim() ? `${name} (${u.dateText})` : name}
+            </Row>
+          )
+        })}
+        {pairs.map((f, i) => (
+          <Row
+            key={`${i}:${f.label}`}
+            label={f.label}
+            editor={(close) => (
+              <Editor
+                specs={[
+                  { label: hu.panel.fieldLabel, initial: f.label },
+                  { label: hu.panel.fieldValue, initial: f.value },
+                ]}
+                valid={([label, value]) =>
+                  validFields(pairs.map((x, j) => (j === i ? { label: label!, value: value! } : x)))
+                }
+                onSave={([label, value]) =>
+                  saveFields(pairs.map((x, j) => (j === i ? { label: label!, value: value! } : x)))
+                }
+                onClose={close}
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={i === 0}
+                  onClick={() => void move(i, -1)}
+                >
+                  {hu.panel.moveUp}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={i === pairs.length - 1}
+                  onClick={() => void move(i, 1)}
+                >
+                  {hu.panel.moveDown}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void saveFields(pairs.filter((_, j) => j !== i))}
+                >
+                  {hu.panel.removeField}
+                </Button>
+              </Editor>
+            )}
+          >
+            {f.value}
+          </Row>
+        ))}
+      </dl>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.addMore}</h3>
+        {adding === 'custom' ? (
+          <Editor
+            specs={[
+              { label: hu.panel.fieldLabel, initial: '' },
+              { label: hu.panel.fieldValue, initial: '' },
+            ]}
+            valid={([label, value]) => validFields([...pairs, { label: label!, value: value! }])}
+            onSave={([label, value]) => saveFields([...pairs, { label: label!, value: value! }])}
+            onClose={() => setAdding(null)}
+          />
+        ) : addingSpec ? (
+          <Editor
+            specs={[
+              {
+                label: addingSpec.label,
+                initial: addingSpec.key === 'sex' ? 'u' : '',
+                kind: 'kind' in addingSpec ? addingSpec.kind : undefined,
+              },
+            ]}
+            valid={validFor(addingSpec.key)}
+            onSave={([v]) => patch(addingSpec.key, v!)}
+            onClose={() => setAdding(null)}
+          />
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {missing.map((s) => (
+              <Button key={s.key} variant="outline" size="sm" onClick={() => setAdding(s.key)}>
+                <Plus aria-hidden />
+                {s.label}
+              </Button>
+            ))}
+            <Button variant="outline" size="sm" onClick={() => setAdding('custom')}>
+              <Plus aria-hidden />
+              {hu.panel.addField}
+            </Button>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

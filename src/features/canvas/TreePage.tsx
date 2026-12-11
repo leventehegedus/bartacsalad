@@ -68,6 +68,8 @@ function TreeView() {
                 key={v}
                 variant={view === v ? 'default' : 'outline'}
                 size="sm"
+                // one segmented control: only the outer corners are rounded
+                className={v === 'tree' ? 'rounded-r-none' : 'rounded-l-none border-l-0'}
                 aria-pressed={view === v}
                 aria-label={label}
                 title={label}

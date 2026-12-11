@@ -45,6 +45,7 @@ export const hu = {
       'Nincs születési dátum. Az évtized becslés a szülők, gyerekek, testvérek és párok születési éve alapján.',
     born: 'Született:',
     died: 'Meghalt:',
+    parent: 'Szülő',
   },
   edit: {
     undo: 'Visszavonás',
@@ -97,6 +98,8 @@ export const hu = {
     deathPlace: 'Halálozási hely',
     newPersonName: 'Új személy',
     addField: 'Új mező',
+    edit: 'Szerkesztés',
+    addMore: 'További mezők hozzáadása',
     fieldLabel: 'Megnevezés',
     fieldValue: 'Érték',
     removeField: 'Mező törlése',

@@ -3,14 +3,15 @@ import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useState } from 'react'
 import type { Person, Tree } from '@shared/schemas'
 import { hu } from '@/content/hu'
-import { buildFlow } from '@/lib/flow'
+import { buildFlow, dragFlow } from '@/lib/flow'
 import { NODE_H, NODE_W } from '@/lib/placement'
-import { PersonNode, UnionNode } from './nodes'
+import { ChildEdge, PartnerEdge, PersonNode, UnionNode } from './nodes'
 import { useEdit } from '../edit/EditProvider'
 import { relativePosition } from '@/lib/placement'
 import { Button } from '@/components/ui/button'
 
 const nodeTypes = { person: PersonNode, union: UnionNode }
+const edgeTypes = { partner: PartnerEdge, child: ChildEdge }
 
 type Props = {
   tree: Tree
@@ -26,14 +27,14 @@ type Props = {
 export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, onNewPerson }: Props) {
   const { run, ops } = useEdit()
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null)
-  const people = useMemo(
-    () =>
-      drag ? tree.people.map((p) => (p.id === drag.id ? { ...p, x: drag.x, y: drag.y } : p)) : tree.people,
-    [tree.people, drag],
+  const flow = useMemo(
+    () => buildFlow(tree.people, tree.unions, selectedId),
+    [tree.people, tree.unions, selectedId],
   )
-  const { nodes, edges } = useMemo(
-    () => buildFlow(people, tree.unions, selectedId),
-    [people, tree.unions, selectedId],
+  const { edges } = flow
+  const nodes = useMemo(
+    () => (drag ? dragFlow(flow.nodes, tree.people, tree.unions, drag) : flow.nodes),
+    [flow.nodes, tree.people, tree.unions, drag],
   )
   const rf = useReactFlow()
   const byId = useMemo(() => new Map<string, Person>(tree.people.map((p) => [p.id, p])), [tree.people])
@@ -73,6 +74,7 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         minZoom={0.03}
         maxZoom={2.5}

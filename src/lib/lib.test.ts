@@ -102,7 +102,7 @@ describe('parseFamilyFile', () => {
   })
 })
 
-import { buildFlow } from './flow.js'
+import { buildFlow, dragFlow } from './flow.js'
 import { kinSet } from './graph.js'
 import { lifeText, noteLinks, searchPeople } from './people.js'
 
@@ -157,9 +157,28 @@ describe('buildFlow', () => {
     expect(nodes.find((n) => n.id === 'z')?.data).toMatchObject({ dim: true })
     expect(nodes.find((n) => n.id === 'a')?.data).toMatchObject({ dim: false })
   })
+  it('drag moves only the person and its union dots, keeping other node objects', () => {
+    const people = [mk('a', 0), mk('b', 300), mk('c', 100), mk('z', 900)]
+    const unions = [{ id: 'u1', dateText: '', version: 1, partners: ['a', 'b'], children: ['c'] }]
+    const { nodes } = buildFlow(people, unions, null)
+    const moved = dragFlow(nodes, people, unions, { id: 'b', x: 500, y: 0 })
+    const at = (id: string) => moved.find((n) => n.id === id)!
+    expect(at('b').position).toEqual({ x: 500, y: 0 })
+    const fresh = buildFlow([mk('a', 0), mk('b', 500), mk('c', 100)], unions, null).nodes
+    expect(at('u:u1').position).toEqual(fresh.find((n) => n.id === 'u:u1')?.position)
+    for (const id of ['a', 'c', 'z']) expect(at(id)).toBe(nodes.find((n) => n.id === id))
+  })
 })
 
 import { treeToSvg } from './svg.js'
+import { childPath, partnerPath } from './connectors.js'
+
+describe('connectors', () => {
+  it('draws straight partner and child lines', () => {
+    expect(partnerPath({ x: 0, y: 10 }, { x: 100, y: 30 })).toBe('M0 10L100 30')
+    expect(childPath({ x: 50, y: 64 }, { x: 200, y: 272 })).toBe('M50 64L200 272')
+  })
+})
 import { UndoStack } from './history.js'
 import { relativePosition } from './placement.js'
 
@@ -193,6 +212,7 @@ describe('treeToSvg', () => {
     }
     const svg = treeToSvg([p], [])
     expect(svg).not.toContain('<script>')
+    expect(treeToSvg([p], [], '@font-face{x}')).toContain('<style>@font-face{x}text{')
     expect(svg).toContain('&lt;script&gt;&quot;&amp;')
   })
 })

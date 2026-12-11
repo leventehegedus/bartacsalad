@@ -23,7 +23,7 @@ export function LoginPage() {
   return (
     <main className="dark bg-background text-foreground flex min-h-svh flex-col">
       <header className="flex h-16 items-center border-b px-6 sm:px-12">
-        <span className="text-lg font-medium tracking-[-0.03em] uppercase">{hu.appName}</span>
+        <span className="font-heading text-lg font-medium uppercase">{hu.appName}</span>
       </header>
       <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 py-12 sm:px-12 md:grid-cols-[1.2fr_1fr]">
         <div>
@@ -34,7 +34,7 @@ export function LoginPage() {
           </h1>
           <p className="mt-6 max-w-md text-base leading-relaxed md:text-lg">{hu.tagline}</p>
         </div>
-        <Card className="crosshair w-full max-w-md justify-self-end rounded-none bg-white text-[#171717] shadow-none ring-0 [--background:#fff] [--border:rgb(23_23_23/0.3)] [--card-foreground:#171717] [--foreground:#171717] [--input:rgb(23_23_23/0.35)] [--muted-foreground:#606060]">
+        <Card className="crosshair w-full max-w-md justify-self-end rounded-none bg-[#fbf3e9] text-[#17255a] shadow-none ring-0 [--background:#fbf3e9] [--border:rgb(23_37_90/0.3)] [--card-foreground:#17255a] [--foreground:#17255a] [--input:rgb(23_37_90/0.4)] [--muted-foreground:#4e5476] [--destructive:#bd1e1e] [--ring:#18206f]">
           <CardHeader>
             <CardTitle className="label-mono">{hu.login.title}</CardTitle>
           </CardHeader>

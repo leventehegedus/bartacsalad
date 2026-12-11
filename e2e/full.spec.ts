@@ -52,7 +52,7 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await page.getByRole('combobox', { name: 'Keresés név szerint' }).fill('proba gyerek')
   await page.getByRole('option', { name: /Próba Gyerek/ }).click()
   const p2 = page.getByRole('complementary')
-  await expect(p2.getByLabel('Érték')).toHaveValue('Teszt Általános')
+  await expect(p2.getByRole('definition').filter({ hasText: 'Teszt Általános' })).toBeVisible()
   await p2.getByRole('tab', { name: 'Kapcsolatok' }).click()
   await expect(p2.getByRole('button', { name: /^Próba Szülő/ })).toBeVisible()
   await p2.getByRole('tab', { name: 'Képek' }).click()

@@ -17,6 +17,8 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
   const panel = page.getByRole('complementary', { name: 'Példa Julianna' })
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('link', { name: 'https://example.org/julia' })).toBeVisible()
+  await expect(panel.getByRole('term').filter({ hasText: /^Házasság$/ })).toBeVisible()
+  await expect(panel.getByRole('definition').filter({ hasText: 'Minta Gyula (1965.06.12)' })).toBeVisible()
   await panel.getByRole('tab', { name: 'Kapcsolatok' }).click()
   await expect(panel.getByRole('button', { name: /^Minta Péter/ })).toBeVisible()
   // unlinking asks first; cancel keeps the link
@@ -37,8 +39,8 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
   await page.getByRole('button', { name: 'Idővonal' }).click()
   const timeline = page.getByRole('region', { name: /Idővonal/ })
   const names = await timeline
-    .locator('li button')
-    .evaluateAll((els) => els.map((e) => e.querySelector('span.block')?.textContent))
+    .locator('li')
+    .evaluateAll((els) => els.map((e) => e.querySelector('button')?.textContent))
   // other specs share the server and may add people without a birth date; check the seeded ones
   expect(names.filter((n) => n && /^(Minta|Példa|Teszt) /.test(n))).toEqual([
     'Minta Gyula',
@@ -48,7 +50,16 @@ test('login, see tree, search, open panel, logout, API is 401', async ({ page, r
     'Minta Zoltán',
     'Minta Éva',
   ])
-  await expect(timeline.locator('li', { hasText: 'Minta Gyula' })).toContainText('† 2015')
+  const row = (name: string) =>
+    timeline.locator('li').filter({ has: page.getByRole('button', { name, exact: true }) })
+  await expect(row('Minta Gyula')).toContainText('† 2015')
+  await expect(row('Minta Éva')).toContainText('Minta Éva (Minta Péter, Teszt Anna)')
+  // parent names are links to the parent
+  await row('Minta Éva').getByRole('button', { name: 'Szülő: Minta Péter' }).click()
+  await expect(page.getByRole('complementary', { name: 'Minta Péter' })).toBeVisible()
+  // ...and jumps to the parent's row
+  await expect(row('Minta Péter').getByRole('button', { name: 'Minta Péter', exact: true })).toBeFocused()
+  await expect(row('Minta Péter')).toBeInViewport()
   await timeline.getByRole('button', { name: /^Minta Zoltán/ }).click()
   await expect(page.getByRole('complementary', { name: 'Minta Zoltán' })).toBeVisible()
   await page.getByRole('button', { name: 'Fa', exact: true }).click()

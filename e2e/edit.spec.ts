@@ -23,12 +23,27 @@ test('add child, rename, custom field, persist after reload, undo, delete', asyn
   await panel.getByRole('button', { name: 'Mentés' }).last().click()
   await expect(page.getByRole('status')).toHaveText('Elmentve')
 
+  // empty standard field from the "add more" section, then edit it in place
+  await panel.getByRole('button', { name: 'Születési hely' }).click()
+  await panel.getByLabel('Születési hely').fill('Tesztfalu')
+  await panel.getByRole('button', { name: 'Mentés' }).click()
+  await expect(panel.getByRole('definition').filter({ hasText: 'Tesztfalu' })).toBeVisible()
+  const pencil = panel.getByRole('button', { name: 'Szerkesztés: Születési hely' })
+  await expect(pencil).toHaveCSS('opacity', '0')
+  await panel.getByRole('definition').filter({ hasText: 'Tesztfalu' }).hover()
+  await expect(pencil).toHaveCSS('opacity', '1')
+  await pencil.click()
+  await page.keyboard.press('Escape') // cancels the editor, keeps the panel open
+  await expect(panel.getByLabel('Születési hely', { exact: true })).toHaveCount(0)
+  await expect(panel).toBeVisible()
+
   await page.reload()
   await page.getByText('Teszt Gyerek').first().click()
-  await expect(page.getByRole('complementary').getByLabel('Érték')).toHaveValue('Gyerkőc')
+  const p2 = page.getByRole('complementary')
+  await expect(p2.getByRole('definition').filter({ hasText: 'Gyerkőc' })).toBeVisible()
 
   // undo (stack is per session, so edit again after the reload)
-  const p2 = page.getByRole('complementary')
+  await p2.getByRole('button', { name: 'Szerkesztés: Név' }).click()
   await p2.getByLabel('Név', { exact: true }).fill('Másik Név')
   await p2.getByRole('button', { name: 'Mentés' }).first().click()
   await expect(p2.getByRole('heading', { name: 'Másik Név' })).toBeVisible()
