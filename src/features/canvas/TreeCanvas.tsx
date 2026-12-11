@@ -6,7 +6,7 @@ import type { Person, Tree } from '@shared/schemas'
 import { hu } from '@/content/hu'
 import { buildFlow, dragFlow } from '@/lib/flow'
 import { lassoPick } from '@/lib/lasso'
-import { NODE_H, NODE_W, type Point } from '@/lib/placement'
+import { GRID, NODE_H, NODE_W, snapToFreeCells, type Point } from '@/lib/placement'
 import { ChildEdge, PartnerEdge, PersonNode, UnionNode } from './nodes'
 import { useEdit } from '../edit/EditProvider'
 import { relativePosition } from '@/lib/placement'
@@ -43,6 +43,15 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
     [flow.nodes, tree.people, tree.unions, drag],
   )
   const rf = useReactFlow()
+  /** Grid-snapped positions for the cards being dragged, never covering a card that stays; null if no room. */
+  const snap = (cards: { id: string; x: number; y: number }[]) => {
+    const moving = new Set(cards.map((c) => c.id))
+    const spots = snapToFreeCells(
+      cards,
+      allPeople.filter((p) => !moving.has(p.id)),
+    )
+    return spots && cards.map((c, i) => ({ id: c.id, x: spots[i]!.x, y: spots[i]!.y }))
+  }
   const byId = useMemo(() => new Map<string, Person>(tree.people.map((p) => [p.id, p])), [tree.people])
 
   useEffect(() => {
@@ -99,10 +108,16 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
         proOptions={{ hideAttribution: true }}
         onNodesChange={(changes) => {
           const all = [...changes] // a Changeset is iterable, not an array
-          const moved = all.flatMap((c) =>
-            c.type === 'position' && c.position && c.dragging ? [[c.id, c.position] as const] : [],
+          const raw = all.flatMap((c) =>
+            c.type === 'position' && c.position && c.dragging
+              ? [{ id: c.id, x: c.position.x, y: c.position.y }]
+              : [],
           )
-          if (moved.length) setDrag((d) => new Map([...(d ?? []), ...moved]))
+          const snapped = snap(raw)
+          if (snapped?.length)
+            setDrag(
+              (d) => new Map([...(d ?? []), ...snapped.map((m) => [m.id, { x: m.x, y: m.y }] as const)]),
+            )
           const sel = all.filter((c) => c.type === 'select')
           if (sel.length)
             setPicked((p) => {
@@ -114,16 +129,19 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
             })
         }}
         onNodeDragStop={(_, __, dragged) => {
-          const moves = dragged
-            .filter((n) => n.type === 'person')
-            .map((n) => ({ id: n.id, x: Math.round(n.position.x), y: Math.round(n.position.y) }))
+          const moves = snap(
+            dragged
+              .filter((n) => n.type === 'person')
+              .map((n) => ({ id: n.id, x: n.position.x, y: n.position.y })),
+          )
+          if (!moves) return setDrag(null) // no free room: the cards snap back
           void run(() => ops.movePeople(moves)).finally(() => setDrag(null))
         }}
         // Shift+click only changes the selection; a plain click opens the person.
         onNodeClick={(e, n) => n.type === 'person' && !e.shiftKey && onSelect(n.id)}
         onPaneClick={() => onSelect(null)}
       >
-        <Background />
+        <Background gap={GRID} />
         <Controls showInteractive={false} />
         <MiniMap
           pannable

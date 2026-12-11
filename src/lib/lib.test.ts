@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dateProblems, parseDate } from './dates.js'
 import { validateAddChild, validateAddPartner, validateNewUnion, type UnionLinks } from './graph.js'
 import { ImportError, parseFamilyFile } from './import.js'
-import { findFreeSlot, NODE_W } from './placement.js'
+import { cardsOverlap, findFreeSlot, GRID, NODE_H, NODE_W, snapToFreeCells } from './placement.js'
 
 describe('parseDate', () => {
   it.each([
@@ -482,5 +482,49 @@ describe('galleryPhotos', () => {
       ph('other', 'sis', null, []),
     ]
     expect(galleryPhotos(photos, 'me').map((p) => p.id)).toEqual(['own', 'own-story-tagged', 'other-tagged'])
+  })
+})
+
+describe('snapToFreeCells', () => {
+  const one = (raw: { x: number; y: number }, others: { x: number; y: number }[], rings?: number) =>
+    snapToFreeCells([raw], others, rings)?.[0] ?? null
+  it('snaps to the grid on empty ground', () => {
+    expect(one({ x: 133, y: -47 }, [])).toEqual({ x: 140, y: -40 })
+  })
+  it('never lands on another card and stays on the grid', () => {
+    const others = [{ x: 0, y: 0 }]
+    const p = one({ x: 30, y: 10 }, others)!
+    expect(cardsOverlap(p, others[0]!)).toBe(false)
+    expect(p.x % GRID).toBe(0)
+    expect(p.y % GRID).toBe(0)
+  })
+  it('allows cards that only touch', () => {
+    expect(one({ x: NODE_W + 1, y: 0 }, [{ x: 0, y: 0 }])).toEqual({ x: 180, y: 0 })
+    expect(one({ x: 0, y: NODE_H }, [{ x: 0, y: 0 }])).toEqual({ x: 0, y: 140 })
+  })
+  it('returns null when nothing is free in range', () => {
+    expect(one({ x: 0, y: 0 }, [{ x: 0, y: 0 }], 2)).toBeNull()
+  })
+  it('moves a group together and keeps its shape', () => {
+    const raw = [
+      { x: 103, y: 0 },
+      { x: 303, y: 7 },
+    ]
+    const out = snapToFreeCells(raw, [])!
+    expect(out[0]).toEqual({ x: 100, y: 0 })
+    expect(out[1]!.x - out[0]!.x).toBe(200)
+    expect(out[1]!.y - out[0]!.y).toBe(7)
+  })
+  it('shifts the whole group when one member would cover a card that stays', () => {
+    const others = [{ x: 300, y: 0 }]
+    const out = snapToFreeCells(
+      [
+        { x: 100, y: 0 },
+        { x: 300, y: 0 },
+      ],
+      others,
+    )!
+    expect(out.every((c) => !cardsOverlap(c, others[0]!))).toBe(true)
+    expect(out[1]!.x - out[0]!.x).toBe(200)
   })
 })
