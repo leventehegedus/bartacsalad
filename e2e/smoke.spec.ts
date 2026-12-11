@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test'
 
 test('login, see tree, search, open panel, logout, API is 401', async ({ page, request }) => {
   await page.goto('/')
-  await page.getByLabel('Felhasználónév').fill('tester')
+  await page.getByLabel('Felhasználónév').fill('admin@example.com')
   await page.getByLabel('Jelszó').fill('wrong')
   await page.getByRole('button', { name: 'Belépés' }).click()
   await expect(page.getByRole('alert')).toContainText('Hibás')
-  await page.getByLabel('Jelszó').fill('secret-pw')
+  await page.getByLabel('Jelszó').fill('admin-secret-pw')
   await page.getByRole('button', { name: 'Belépés' }).click()
 
   await expect(page.getByText('Minta Gyula').first()).toBeVisible()

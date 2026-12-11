@@ -15,6 +15,7 @@ import { schema, type Db } from '../server/db/client.js'
 import { person } from '../server/db/schema.js'
 import { fileBlob } from '../server/file-blob.js'
 import { importFamily } from '../server/repo.js'
+import { acceptInvite, inviteUser, listUsers } from '../server/users.js'
 import { parseFamilyFile } from '../src/lib/import.js'
 
 const API_PORT = 3001
@@ -52,6 +53,11 @@ if (!(await db.select({ id: person.id }).from(person).limit(1)).length) {
   console.log(`seeded from ${fromSeed ? seedFile : 'the invented test family'}`)
 }
 
+// A local admin account so editing works out of the box; the shared barta login only reads.
+const LOCAL_ADMIN = { email: 'admin@local.test', password: 'local-admin' }
+if (!(await listUsers(db)).length)
+  await acceptInvite(db, (await inviteUser(db, LOCAL_ADMIN.email, 'admin')).token, LOCAL_ADMIN.password)
+
 const blob = fileBlob('.data/blobs')
 const api = new Hono()
 // Stand-in for the direct browser-to-Blob upload (the client uses it when VITE_E2E_FAKE_BLOB=1).
@@ -80,5 +86,7 @@ process.env.API_PORT = String(API_PORT)
 const web = await createServer({ server: { port: WEB_PORT, strictPort: true } })
 await web.listen()
 console.log(
-  `\n  Local: http://localhost:${WEB_PORT}  (barta / barta)\n  Data:  .data/  (delete it to start over)\n`,
+  `\n  Local: http://localhost:${WEB_PORT}` +
+    `\n  Login: ${LOCAL_ADMIN.email} / ${LOCAL_ADMIN.password} (admin), barta / barta (view only)` +
+    `\n  Data:  .data/  (delete it to start over)\n`,
 )

@@ -105,7 +105,7 @@ function Uploader({ personId }: { personId: string }) {
 const photoOut = z.unknown()
 
 function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; onOpen: () => void }) {
-  const { run, ops } = useEdit()
+  const { run, ops, canEdit } = useEdit()
   const qc = useQueryClient()
   const [year, setYear] = useState(photo.year?.toString() ?? '')
   const [desc, setDesc] = useState(photo.description)
@@ -113,6 +113,26 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
   const parsedYear = parseYear(year)
   const dirty = parsedYear !== photo.year || desc !== photo.description
   const isProfile = person.profilePhotoId === photo.id
+  if (!canEdit)
+    return (
+      <li className="flex flex-col gap-1 border p-2">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`${hu.photos.open}: ${photo.description || photo.year || ''}`}
+          className="overflow-hidden"
+        >
+          <img
+            src={photoUrl(photo.id, 'thumb')}
+            alt={photo.description}
+            loading="lazy"
+            className="aspect-[4/3] w-full object-cover"
+          />
+        </button>
+        <span className="text-sm font-medium">{photo.year ?? hu.photos.unknownYear}</span>
+        {photo.description && <span className="text-sm">{photo.description}</span>}
+      </li>
+    )
   const save = () =>
     void run(async () => {
       await api('PATCH', `/photos/${photo.id}`, photoOut, { year: parsedYear, description: desc })
@@ -253,9 +273,10 @@ function Viewer({
 export function PhotosTab({ person, photos }: { person: Person; photos: Photo[] }) {
   const sorted = sortPhotos(photos)
   const [open, setOpen] = useState<number | null>(null)
+  const { canEdit } = useEdit()
   return (
     <div className="flex flex-col gap-3">
-      <Uploader personId={person.id} />
+      {canEdit && <Uploader personId={person.id} />}
       {sorted.length === 0 ? (
         <p className="text-muted-foreground text-sm">{hu.photos.empty}</p>
       ) : (

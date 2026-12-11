@@ -5,7 +5,9 @@
 - **Domain logic in `src/lib/`**, imported by the server with relative paths (one tested implementation for both sides).
 - **IDs are text.** Seeded people keep their prototype ids; new ones are UUIDs.
 - **Extra column `photo.thumb_path`.** The 320 px thumbnail needs its own blob; added now so release 3 needs no migration.
-- **`login_attempt` table** stores failed logins (5 per 15 min per IP) as required.
+- **`login_attempt` table** stores failed logins (5 per 15 min per IP) as required. Invalid invite tokens count as failures too.
+- **Roles.** Per a later request only admins may edit. Personal accounts live in `app_user` (role `admin` or `viewer`); the shared `AUTH_USER` login stays as a read-only viewer. The API enforces it: every state-changing route except logout needs an admin, checked by one middleware, not per route. The session cookie names the account (`~<id>`), and the role is read from the database on each request, so changes apply at once.
+- **Invites and passwords.** Admins invite by email; the person sets a password through a single-use link (`/?meghivo=<token>`, 7 days). Only a SHA-256 of the token is stored. Passwords use Node's scrypt (no new dependency). Email goes through Resend's HTTP API with `fetch` (no SDK); without `RESEND_API_KEY`, or if sending fails, the admin is shown the link to pass on. The first admin is created with `pnpm user:invite`.
 - **Tests use PGlite** (in-process Postgres) with the real migrations; no external DB needed in CI.
 - **Origin check** rejects a mismatching `Origin` on POST/PUT/PATCH/DELETE; requests without `Origin` pass (non-browser clients; cookie is `SameSite=Lax`).
 - **Union with no partners** is deleted automatically (removing the last partner, or deleting that person); its children become unlinked.

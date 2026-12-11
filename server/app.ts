@@ -2,7 +2,12 @@ import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
 import {
+  acceptInviteInput,
   fieldsInput,
+  INVITE_PARAM,
+  inviteInput,
+  roleInput,
+  type Role,
   loginInput,
   personCreateInput,
   personPatchInput,
@@ -18,10 +23,19 @@ import { vercelBlob, type BlobStore } from './blob.js'
 import type { Db } from './db/client.js'
 import type { Config } from './env.js'
 import { AppError } from './errors.js'
+import { resendMailer, noMailer, type Mailer } from './mail.js'
 import * as repo from './repo.js'
+import * as users from './users.js'
+import { hu } from '../src/content/hu.js'
 import { SESSION_COOKIE, SESSION_MAX_AGE, safeEqual, signSession, verifySession } from './session.js'
 
-export type AppDeps = { db: Db; config: Config; blob?: BlobStore }
+export type AppDeps = { db: Db; config: Config; blob?: BlobStore; mail?: Mailer }
+/** Who is logged in. `id` is set for personal accounts, not for the shared viewer login. */
+type Who = { user: string; role: Role; id?: string }
+// '~' is never URL-encoded, so the signed cookie value survives encode/decode as is.
+const USER_PREFIX = '~'
+// Resend's shared test sender: delivers only to the Resend account's own address.
+const DEFAULT_FROM = 'Barta Családfa <onboarding@resend.dev>'
 
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -40,8 +54,30 @@ async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer
 const clientIp = (c: Context) =>
   c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'unknown'
 
-export function createApp({ db, config, blob = vercelBlob }: AppDeps) {
+export function createApp({ db, config, blob = vercelBlob, mail }: AppDeps) {
   const app = new Hono().basePath('/api')
+  const send =
+    mail ??
+    (config.RESEND_API_KEY ? resendMailer(config.RESEND_API_KEY, config.MAIL_FROM ?? DEFAULT_FROM) : noMailer)
+
+  const startSession = (c: Context, subject: string) =>
+    setCookie(c, SESSION_COOKIE, signSession(config.SESSION_SECRET, subject), {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: SESSION_MAX_AGE,
+    })
+
+  /** Resolves the session subject on every request, so role changes and removals apply at once. */
+  const resolve = async (subject: string | null): Promise<Who | null> => {
+    if (subject?.startsWith(USER_PREFIX)) {
+      const u = await users.getUser(db, subject.slice(USER_PREFIX.length))
+      return u && { user: u.email, role: u.role, id: u.id }
+    }
+    return subject === config.AUTH_USER ? { user: subject, role: 'viewer' } : null
+  }
+  const who = (c: Context) => c.get('who' as never) as Who
 
   app.onError((err, c) => {
     if (err instanceof AppError) return c.json({ error: err.code, message: err.message }, err.status)
@@ -69,27 +105,44 @@ export function createApp({ db, config, blob = vercelBlob }: AppDeps) {
     const ip = clientIp(c)
     if (await repo.tooManyFailures(db, ip)) throw new AppError(429, 'rate_limited')
     const input = await body(c, loginInput)
-    const okUser = safeEqual(input.user, config.AUTH_USER)
-    const okPass = safeEqual(input.password, config.AUTH_PASSWORD)
-    if (!(okUser && okPass)) {
+    // The shared login only reads; personal accounts log in with their email.
+    const shared = safeEqual(input.user, config.AUTH_USER) && safeEqual(input.password, config.AUTH_PASSWORD)
+    const account = shared ? null : await users.checkLogin(db, input.user, input.password)
+    if (!shared && !account) {
       await repo.recordFailure(db, ip)
       throw new AppError(401, 'unauthorized', 'bad credentials')
     }
-    setCookie(c, SESSION_COOKIE, signSession(config.SESSION_SECRET, config.AUTH_USER), {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'Lax',
-      path: '/',
-      maxAge: SESSION_MAX_AGE,
+    startSession(c, account ? USER_PREFIX + account.id : config.AUTH_USER)
+    return c.json(
+      account ? { user: account.email, role: account.role } : { user: config.AUTH_USER, role: 'viewer' },
+    )
+  })
+
+  app.post('/auth/invite/accept', async (c) => {
+    const ip = clientIp(c)
+    if (await repo.tooManyFailures(db, ip)) throw new AppError(429, 'rate_limited')
+    const input = await body(c, acceptInviteInput)
+    const u = await users.acceptInvite(db, input.token, input.password).catch(async (e: unknown) => {
+      if (e instanceof AppError && e.code === 'invite_invalid') await repo.recordFailure(db, ip)
+      throw e
     })
-    return c.json({ user: config.AUTH_USER })
+    startSession(c, USER_PREFIX + u.id)
+    return c.json({ user: u.email, role: u.role })
   })
 
   // Everything below needs a valid session.
   app.use('*', async (c, next) => {
-    const user = verifySession(config.SESSION_SECRET, getCookie(c, SESSION_COOKIE))
-    if (!user) throw new AppError(401, 'unauthorized')
-    c.set('user' as never, user as never)
+    const w = await resolve(verifySession(config.SESSION_SECRET, getCookie(c, SESSION_COOKIE)))
+    if (!w) throw new AppError(401, 'unauthorized')
+    c.set('who' as never, w as never)
+    await next()
+  })
+
+  // Only admins change anything (logging out excepted) or see the accounts.
+  app.use('*', async (c, next) => {
+    const changes = STATE_CHANGING.has(c.req.method) && c.req.path !== '/api/auth/logout'
+    if ((changes || c.req.path.startsWith('/api/users')) && who(c).role !== 'admin')
+      throw new AppError(403, 'forbidden', 'admin only')
     await next()
   })
 
@@ -97,7 +150,42 @@ export function createApp({ db, config, blob = vercelBlob }: AppDeps) {
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: true })
     return c.json({ ok: true })
   })
-  app.get('/auth/me', (c) => c.json({ user: c.get('user' as never) as string }))
+  app.get('/auth/me', (c) => c.json({ user: who(c).user, role: who(c).role }))
+
+  // ---- accounts (admin only, see above) ----
+  app.get('/users', async (c) => c.json(await users.listUsers(db)))
+
+  app.post('/users', async (c) => {
+    const input = await body(c, inviteInput)
+    const u = await users.inviteUser(db, input.email, input.role)
+    const base = config.APP_URL ?? c.req.header('origin') ?? new URL(c.req.url).origin
+    const link = `${base.replace(/\/$/, '')}/?${INVITE_PARAM}=${u.token}`
+    const sent = await send({
+      to: u.email,
+      subject: hu.invite.mailSubject,
+      text: hu.invite.mailBody(u.email, hu.users.roles[u.role], link, users.INVITE_DAYS),
+    }).catch((e: unknown) => {
+      console.error('invite mail failed', e)
+      return false
+    })
+    const user = { id: u.id, email: u.email, role: u.role, pending: true }
+    return c.json(sent ? { user, sent } : { user, sent, link }, 201)
+  })
+
+  // Admins cannot demote or remove themselves, so there is always at least one admin.
+  const notSelf = (c: Context) => {
+    if (c.req.param('id') === who(c).id) throw new AppError(400, 'self', 'cannot change own account')
+    return c.req.param('id')!
+  }
+  app.patch('/users/:id', async (c) => {
+    const id = notSelf(c)
+    await users.setRole(db, id, (await body(c, roleInput)).role)
+    return c.json({ ok: true })
+  })
+  app.delete('/users/:id', async (c) => {
+    await users.deleteUser(db, notSelf(c))
+    return c.json({ ok: true })
+  })
 
   app.get('/tree', async (c) => c.json(await repo.getTree(db)))
 

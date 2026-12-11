@@ -4,8 +4,8 @@ test("one person's family in tree and timeline: line, siblings, aunts/uncles and
   page,
 }) => {
   await page.goto('/')
-  await page.getByLabel('Felhasználónév').fill('tester')
-  await page.getByLabel('Jelszó').fill('secret-pw')
+  await page.getByLabel('Felhasználónév').fill('admin@example.com')
+  await page.getByLabel('Jelszó').fill('admin-secret-pw')
   await page.getByRole('button', { name: 'Belépés' }).click()
   const cards = page.locator('.react-flow__node-person')
   const showFamily = async (name: string) => {

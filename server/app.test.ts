@@ -25,7 +25,8 @@ describe('session', () => {
 describe('auth', () => {
   it('every route except login returns 401 without a session', async () => {
     const { app } = await testApp()
-    const routes = app.routes.filter((r) => r.method !== 'ALL' && r.path !== '/api/auth/login')
+    const open = ['/api/auth/login', '/api/auth/invite/accept']
+    const routes = app.routes.filter((r) => r.method !== 'ALL' && !open.includes(r.path))
     expect(routes.length).toBeGreaterThan(10)
     for (const r of routes) {
       const res = await app.request(r.path.replace(/:\w+/g, 'x'), { method: r.method })
@@ -60,6 +61,117 @@ describe('auth', () => {
     expect(bad.status).toBe(403)
     const good = await call('POST', '/people', {}, { origin: 'https://app.example', host: 'app.example' })
     expect(good.status).toBe(201)
+  })
+})
+
+describe('roles and invites', () => {
+  const login = (app: Awaited<ReturnType<typeof testApp>>['app'], user: string, password: string) =>
+    app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ user, password }),
+    })
+  const cookieOf = (r: Response) => r.headers.get('set-cookie')!.split(';')[0]!
+
+  it('the shared login is a read-only viewer', async () => {
+    const { call, viewerCookie } = await testApp()
+    const me = await call('GET', '/auth/me', undefined, { cookie: viewerCookie })
+    expect(await json(me)).toEqual({ user: config.AUTH_USER, role: 'viewer' })
+    expect((await call('GET', '/tree', undefined, { cookie: viewerCookie })).status).toBe(200)
+    expect((await call('GET', '/export', undefined, { cookie: viewerCookie })).status).toBe(200)
+    expect((await call('POST', '/people', {}, { cookie: viewerCookie })).status).toBe(403)
+    expect((await call('GET', '/users', undefined, { cookie: viewerCookie })).status).toBe(403)
+    expect((await call('POST', '/auth/logout', undefined, { cookie: viewerCookie })).status).toBe(200)
+  })
+
+  it('every state-changing route is admin only', async () => {
+    const { app, viewerCookie } = await testApp()
+    const open = ['/api/auth/login', '/api/auth/invite/accept', '/api/auth/logout']
+    const routes = app.routes.filter(
+      (r) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method) && !open.includes(r.path),
+    )
+    expect(routes.length).toBeGreaterThan(10)
+    for (const r of routes) {
+      const res = await app.request(r.path.replace(/:\w+/g, 'x'), {
+        method: r.method,
+        headers: { cookie: viewerCookie, 'content-type': 'application/json' },
+        body: '{}',
+      })
+      expect(res.status, `${r.method} ${r.path}`).toBe(403)
+    }
+  })
+
+  it('invites by email; the link sets a password once, then email login works', async () => {
+    const { app, call, mails } = await testApp()
+    const r = await call(
+      'POST',
+      '/users',
+      { email: ' Anna@Example.com ', role: 'admin' },
+      { origin: 'http://localhost', host: 'localhost' },
+    )
+    expect(r.status).toBe(201)
+    const out = await json<{ user: { email: string; pending: boolean }; sent: boolean; link?: string }>(r)
+    expect(out).toMatchObject({ user: { email: 'anna@example.com', pending: true }, sent: true })
+    expect(out.link).toBeUndefined() // the token only travels by email
+    expect(mails).toHaveLength(1)
+    expect(mails[0]!.to).toBe('anna@example.com')
+    const token = /meghivo=([\w-]+)/.exec(mails[0]!.text)![1]!
+    expect(mails[0]!.text).toContain(`http://localhost/?meghivo=${token}`)
+
+    const accept = (password: string) =>
+      app.request('/api/auth/invite/accept', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password }),
+      })
+    expect((await accept('short')).status).toBe(400)
+    const ok = await accept('a-long-password')
+    expect(ok.status).toBe(200)
+    expect(await json(ok)).toEqual({ user: 'anna@example.com', role: 'admin' })
+    expect((await call('POST', '/people', {}, { cookie: cookieOf(ok) })).status).toBe(201)
+    expect((await accept('a-long-password')).status).toBe(400) // single use
+
+    expect((await login(app, 'anna@example.com', 'wrong-password')).status).toBe(401)
+    const again = await login(app, 'ANNA@example.com', 'a-long-password')
+    expect(again.status).toBe(200)
+    expect(await json(again)).toEqual({ user: 'anna@example.com', role: 'admin' })
+    // an account with a password cannot be invited again
+    expect((await call('POST', '/users', { email: 'anna@example.com', role: 'viewer' })).status).toBe(409)
+  })
+
+  it('returns the link when no email could be sent; expired invites are refused', async () => {
+    const { call, setMailWorks, db } = await testApp()
+    setMailWorks(false)
+    const out = await json<{ sent: boolean; link: string }>(
+      await call('POST', '/users', { email: 'bela@example.com', role: 'viewer' }),
+    )
+    expect(out.sent).toBe(false)
+    const token = new URL(out.link).searchParams.get('meghivo')!
+    const { acceptInvite } = await import('./users.js')
+    await expect(
+      acceptInvite(db, token, 'a-long-password', new Date(Date.now() + 8 * 864e5)),
+    ).rejects.toMatchObject({
+      code: 'invite_invalid',
+    })
+  })
+
+  it('role changes and removal apply to live sessions; admins cannot change themselves', async () => {
+    const { call } = await testApp()
+    const out = await json<{ user: { id: string }; link?: string }>(
+      await call('POST', '/users', { email: 'cili@example.com', role: 'admin' }),
+    )
+    const id = out.user.id
+    const list = await json<{ email: string; role: string; pending: boolean }[]>(await call('GET', '/users'))
+    expect(list.map((u) => u.email)).toEqual(['admin@example.com', 'cili@example.com'])
+    const session = `session=${signSession(config.SESSION_SECRET, `~${id}`)}`
+    expect((await call('POST', '/people', {}, { cookie: session })).status).toBe(201)
+    expect((await call('PATCH', `/users/${id}`, { role: 'viewer' })).status).toBe(200)
+    expect((await call('POST', '/people', {}, { cookie: session })).status).toBe(403)
+    expect((await call('DELETE', `/users/${id}`)).status).toBe(200)
+    expect((await call('GET', '/tree', undefined, { cookie: session })).status).toBe(401)
+    expect((await call('PATCH', '/users/admin-1', { role: 'viewer' })).status).toBe(400)
+    expect((await call('DELETE', '/users/admin-1')).status).toBe(400)
+    expect((await call('POST', '/users', { email: 'not-an-email', role: 'admin' })).status).toBe(400)
   })
 })
 

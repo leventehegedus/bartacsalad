@@ -9,8 +9,8 @@ const png = Buffer.from(
 test('section 12 smoke: person, child, field, photo, reload, logout, 401', async ({ page, request }) => {
   page.on('console', (m) => m.type() === 'error' && console.log('BROWSER', m.text()))
   await page.goto('/')
-  await page.getByLabel('Felhasználónév').fill('tester')
-  await page.getByLabel('Jelszó').fill('secret-pw')
+  await page.getByLabel('Felhasználónév').fill('admin@example.com')
+  await page.getByLabel('Jelszó').fill('admin-secret-pw')
   await page.getByRole('button', { name: 'Belépés' }).click()
 
   // add a person

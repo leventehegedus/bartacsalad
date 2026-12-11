@@ -6,6 +6,27 @@ export const sexSchema = z.enum(['m', 'f', 'u'])
 // ---- Inputs ----
 export const loginInput = z.object({ user: str(200), password: str(500) })
 
+// ---- Accounts ----
+export const roleSchema = z.enum(['admin', 'viewer'])
+export type Role = z.infer<typeof roleSchema>
+export const PASSWORD_MIN = 10
+/** Query parameter carrying the invite token in the link: /?meghivo=<token>. */
+export const INVITE_PARAM = 'meghivo'
+export const inviteInput = z.object({ email: z.string().trim().max(200).pipe(z.email()), role: roleSchema })
+export const roleInput = z.object({ role: roleSchema })
+export const acceptInviteInput = z.object({ token: str(200).min(1), password: str(500).min(PASSWORD_MIN) })
+export const sessionSchema = z.object({ user: z.string(), role: roleSchema })
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  role: roleSchema,
+  /** Invited, password not set yet. */
+  pending: z.boolean(),
+})
+export const usersSchema = z.array(userSchema)
+/** `link` is only returned when no email could be sent (no mail service configured). */
+export const inviteResult = z.object({ user: userSchema, sent: z.boolean(), link: z.string().optional() })
+
 const personFields = {
   name: str(200),
   sex: sexSchema,
@@ -149,3 +170,5 @@ export type ApiErrorCode =
   | 'second_parent_union'
   | 'duplicate'
   | 'kin'
+  | 'user_exists'
+  | 'invite_invalid'

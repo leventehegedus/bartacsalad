@@ -109,3 +109,17 @@ export const loginAttempt = pgTable(
   },
   (t) => [index('login_attempt_ip_idx').on(t.ip, t.at)],
 )
+
+// Personal accounts. Viewers may also use the shared login (AUTH_USER); editing needs an admin account.
+// password_hash is null until the invite is accepted; only a hash of the invite token is stored.
+export const appUser = pgTable('app_user', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  role: text('role', { enum: ['admin', 'viewer'] })
+    .notNull()
+    .default('viewer'),
+  passwordHash: text('password_hash'),
+  inviteHash: text('invite_hash').unique(),
+  inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})

@@ -139,7 +139,15 @@ function Row({
   editor: (close: () => void) => ReactNode
   startOpen?: boolean
 }) {
-  const [open, setOpen] = useState(startOpen)
+  const { canEdit } = useEdit()
+  const [open, setOpen] = useState(startOpen && canEdit)
+  if (!canEdit)
+    return (
+      <div className="grid grid-cols-[8rem_1fr] gap-2 border-b pb-1">
+        <dt className="text-muted-foreground">{label}</dt>
+        <dd className="min-w-0 break-words">{children}</dd>
+      </div>
+    )
   return (
     <div className="grid grid-cols-[8rem_1fr] gap-2 border-b pb-1">
       <dt className="text-muted-foreground">{label}</dt>
@@ -182,7 +190,7 @@ export function DataTab({
   unions: Union[]
   nameOf: (id: string) => string
 }) {
-  const { run, ops } = useEdit()
+  const { run, ops, canEdit } = useEdit()
   const [adding, setAdding] = useState<StandardKey | 'custom' | null>(null)
   const patch = (key: keyof PersonPatchValues, value: string) =>
     run(() => ops.patchPerson(person.id, { [key]: value } as PersonPatchValues))
@@ -312,46 +320,48 @@ export function DataTab({
         ))}
       </dl>
 
-      <section className="flex flex-col gap-2">
-        <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.addMore}</h3>
-        {adding === 'custom' ? (
-          <Editor
-            specs={[
-              { label: hu.panel.fieldLabel, initial: '' },
-              { label: hu.panel.fieldValue, initial: '' },
-            ]}
-            valid={([label, value]) => validFields([...pairs, { label: label!, value: value! }])}
-            onSave={([label, value]) => saveFields([...pairs, { label: label!, value: value! }])}
-            onClose={() => setAdding(null)}
-          />
-        ) : addingSpec ? (
-          <Editor
-            specs={[
-              {
-                label: addingSpec.label,
-                initial: addingSpec.key === 'sex' ? 'u' : '',
-                kind: 'kind' in addingSpec ? addingSpec.kind : undefined,
-              },
-            ]}
-            valid={validFor(addingSpec.key)}
-            onSave={([v]) => patch(addingSpec.key, v!)}
-            onClose={() => setAdding(null)}
-          />
-        ) : (
-          <div className="flex flex-wrap gap-1">
-            {missing.map((s) => (
-              <Button key={s.key} variant="outline" size="sm" onClick={() => setAdding(s.key)}>
+      {canEdit && (
+        <section className="flex flex-col gap-2">
+          <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.addMore}</h3>
+          {adding === 'custom' ? (
+            <Editor
+              specs={[
+                { label: hu.panel.fieldLabel, initial: '' },
+                { label: hu.panel.fieldValue, initial: '' },
+              ]}
+              valid={([label, value]) => validFields([...pairs, { label: label!, value: value! }])}
+              onSave={([label, value]) => saveFields([...pairs, { label: label!, value: value! }])}
+              onClose={() => setAdding(null)}
+            />
+          ) : addingSpec ? (
+            <Editor
+              specs={[
+                {
+                  label: addingSpec.label,
+                  initial: addingSpec.key === 'sex' ? 'u' : '',
+                  kind: 'kind' in addingSpec ? addingSpec.kind : undefined,
+                },
+              ]}
+              valid={validFor(addingSpec.key)}
+              onSave={([v]) => patch(addingSpec.key, v!)}
+              onClose={() => setAdding(null)}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-1">
+              {missing.map((s) => (
+                <Button key={s.key} variant="outline" size="sm" onClick={() => setAdding(s.key)}>
+                  <Plus aria-hidden />
+                  {s.label}
+                </Button>
+              ))}
+              <Button variant="outline" size="sm" onClick={() => setAdding('custom')}>
                 <Plus aria-hidden />
-                {s.label}
+                {hu.panel.addField}
               </Button>
-            ))}
-            <Button variant="outline" size="sm" onClick={() => setAdding('custom')}>
-              <Plus aria-hidden />
-              {hu.panel.addField}
-            </Button>
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

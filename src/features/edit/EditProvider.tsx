@@ -28,6 +28,8 @@ type EditApi = {
   canUndo: boolean
   status: Status
   reload: () => void
+  /** Admins only; viewers see everything read-only (the API refuses their changes too). */
+  canEdit: boolean
 }
 
 const Ctx = createContext<EditApi | null>(null)
@@ -46,7 +48,7 @@ export function errorMessage(e: unknown): string {
   return hu.edit.failed
 }
 
-export function EditProvider({ children }: { children: ReactNode }) {
+export function EditProvider({ children, canEdit }: { children: ReactNode; canEdit: boolean }) {
   const qc = useQueryClient()
   const ops = useMemo(() => createOps(qc), [qc])
   const stack = useRef(new UndoStack<() => Promise<void>>(20))
@@ -120,6 +122,7 @@ export function EditProvider({ children }: { children: ReactNode }) {
     undo,
     canUndo: size > 0,
     status,
+    canEdit,
     reload: () => {
       setStatus({ kind: 'idle' })
       void qc.invalidateQueries({ queryKey: treeKey })

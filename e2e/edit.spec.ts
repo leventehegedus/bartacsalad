@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test('add child, rename, custom field, persist after reload, undo, delete', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Felhasználónév').fill('tester')
-  await page.getByLabel('Jelszó').fill('secret-pw')
+  await page.getByLabel('Felhasználónév').fill('admin@example.com')
+  await page.getByLabel('Jelszó').fill('admin-secret-pw')
   await page.getByRole('button', { name: 'Belépés' }).click()
   await page.getByText('Minta Zoltán').first().click()
 

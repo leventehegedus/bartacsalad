@@ -9,7 +9,7 @@ export const hu = {
   close: 'Bezárás',
   login: {
     title: 'Belépés',
-    user: 'Felhasználónév',
+    user: 'Felhasználónév vagy email',
     password: 'Jelszó',
     submit: 'Belépés',
     wrong: 'Hibás felhasználónév vagy jelszó',
@@ -133,5 +133,46 @@ export const hu = {
     noRelations: 'Nincs rögzített kapcsolat',
     photosLater: 'A képek hamarosan elérhetők',
     sexLabels: { m: 'Férfi', f: 'Nő', u: 'Nem ismert' },
+  },
+  users: {
+    open: 'Felhasználók',
+    title: 'Felhasználók és jogosultságok',
+    description:
+      'Az adminok szerkeszthetik a családfát, a nézők csak megnézhetik. A közös belépés mindig csak nézésre jó.',
+    roles: { admin: 'Admin', viewer: 'Néző' },
+    role: 'Jogosultság',
+    email: 'Email cím',
+    invite: 'Meghívás',
+    pending: 'meghívva, még nem lépett be',
+    you: 'te',
+    remove: 'Eltávolítás',
+    removeConfirm: (email: string) => `Biztosan eltávolítod: ${email}? Többé nem tud belépni.`,
+    resend: 'Új meghívó',
+    sent: (email: string) => `Meghívó elküldve: ${email}`,
+    notSent: 'Az emailt nem sikerült elküldeni. Küldd el ezt a linket a meghívottnak:',
+    copy: 'Link másolása',
+    copied: 'Kimásolva',
+    empty: 'Még nincs meghívott felhasználó',
+    loadError: 'A felhasználók nem tölthetők be',
+    errors: {
+      user_exists: 'Ennek az email címnek már van fiókja',
+      invalid: 'Érvénytelen email cím',
+      self: 'A saját jogosultságodat nem módosíthatod',
+    },
+  },
+  invite: {
+    title: 'Jelszó beállítása',
+    intro: 'Válassz jelszót a fiókodhoz. Utána az email címeddel és ezzel a jelszóval léphetsz be.',
+    password: 'Új jelszó',
+    repeat: 'Jelszó újra',
+    submit: 'Jelszó mentése és belépés',
+    tooShort: (n: number) => `A jelszó legalább ${n} karakter legyen`,
+    mismatch: 'A két jelszó nem egyezik',
+    invalid: 'A meghívó érvénytelen vagy lejárt. Kérj új meghívót.',
+    mailSubject: 'Meghívó a Barta Családfába',
+    mailBody: (email: string, role: string, link: string, days: number) =>
+      `Meghívtak a Barta Családfába (${role}).\n\n` +
+      `A belépési neved: ${email}\n` +
+      `Itt állíthatsz be jelszót (a link ${days} napig érvényes, egyszer használható):\n${link}\n`,
   },
 } as const

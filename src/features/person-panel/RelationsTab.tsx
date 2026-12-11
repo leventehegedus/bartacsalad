@@ -27,7 +27,7 @@ export function RelationsTab({
   personId: string
   onSelect: (id: string) => void
 }) {
-  const { run, ops } = useEdit()
+  const { run, ops, canEdit } = useEdit()
   const [confirming, setConfirming] = useState(false)
   const [pendingUnlink, setPendingUnlink] = useState<{ text: string; go: () => void } | null>(null)
   const [linkType, setLinkType] = useState<RelativeType>('partner')
@@ -55,7 +55,8 @@ export function RelationsTab({
     if (out) onSelect(out.personId)
   }
 
-  const chip = (id: string, unlink?: (otherName: string) => void) => {
+  const chip = (id: string, unlinkFn?: (otherName: string) => void) => {
+    const unlink = canEdit ? unlinkFn : undefined
     const o = byId.get(id)
     if (!o) return null
     return (
@@ -124,63 +125,67 @@ export function RelationsTab({
         mine.flatMap((u) => u.children.map((id) => chip(id, unlink(u.id, id, 'child', hu.panel.children)))),
       )}
 
-      <section className="flex flex-col gap-2">
-        <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.addRelative}</h3>
-        {needsUnion && (
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="rel-union">{hu.panel.withPartner}</Label>
-            <select
-              id="rel-union"
-              className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
-              value={chosenUnion}
-              onChange={(e) => setUnionId(e.target.value)}
-            >
-              {mine.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.partners
-                    .filter((p) => p !== personId)
-                    .map((p) => byId.get(p)?.name)
-                    .join(', ') || '—'}
-                </option>
+      {canEdit && (
+        <>
+          <section className="flex flex-col gap-2">
+            <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.addRelative}</h3>
+            {needsUnion && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="rel-union">{hu.panel.withPartner}</Label>
+                <select
+                  id="rel-union"
+                  className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
+                  value={chosenUnion}
+                  onChange={(e) => setUnionId(e.target.value)}
+                >
+                  {mine.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.partners
+                        .filter((p) => p !== personId)
+                        .map((p) => byId.get(p)?.name)
+                        .join(', ') || '—'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              {TYPES.map((t) => (
+                <Button key={t} variant="outline" size="sm" onClick={() => void add(t)}>
+                  {hu.panel.relTypes[t]}
+                </Button>
               ))}
-            </select>
-          </div>
-        )}
-        <div className="flex flex-wrap gap-1.5">
-          {TYPES.map((t) => (
-            <Button key={t} variant="outline" size="sm" onClick={() => void add(t)}>
-              {hu.panel.relTypes[t]}
-            </Button>
-          ))}
-        </div>
-      </section>
+            </div>
+          </section>
 
-      <section className="flex flex-col gap-2">
-        <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.linkExisting}</h3>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="link-type">{hu.panel.linkAs}</Label>
-          <select
-            id="link-type"
-            className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
-            value={linkType}
-            onChange={(e) => setLinkType(e.target.value as RelativeType)}
-          >
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {hu.panel.relTypes[t]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <SearchBox
-          people={tree.people.filter((p) => p.id !== personId)}
-          onPick={(id) => void add(linkType, id)}
-        />
-      </section>
+          <section className="flex flex-col gap-2">
+            <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.linkExisting}</h3>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="link-type">{hu.panel.linkAs}</Label>
+              <select
+                id="link-type"
+                className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
+                value={linkType}
+                onChange={(e) => setLinkType(e.target.value as RelativeType)}
+              >
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {hu.panel.relTypes[t]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <SearchBox
+              people={tree.people.filter((p) => p.id !== personId)}
+              onPick={(id) => void add(linkType, id)}
+            />
+          </section>
 
-      <Button variant="destructive" size="sm" className="self-start" onClick={() => setConfirming(true)}>
-        {hu.panel.deletePerson}
-      </Button>
+          <Button variant="destructive" size="sm" className="self-start" onClick={() => setConfirming(true)}>
+            {hu.panel.deletePerson}
+          </Button>
+        </>
+      )}
       <Dialog open={pendingUnlink !== null} onOpenChange={(open) => !open && setPendingUnlink(null)}>
         <DialogContent>
           <DialogHeader>

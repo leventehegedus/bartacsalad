@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test('only the selected card drags, and the position persists', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Felhasználónév').fill('tester')
-  await page.getByLabel('Jelszó').fill('secret-pw')
+  await page.getByLabel('Felhasználónév').fill('admin@example.com')
+  await page.getByLabel('Jelszó').fill('admin-secret-pw')
   await page.getByRole('button', { name: 'Belépés' }).click()
   const card = () => page.locator('.react-flow__node-person', { hasText: 'Minta Éva' })
   await card().waitFor()

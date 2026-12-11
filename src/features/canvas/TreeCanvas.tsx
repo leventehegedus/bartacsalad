@@ -25,7 +25,7 @@ type Props = {
 }
 
 export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, onNewPerson }: Props) {
-  const { run, ops } = useEdit()
+  const { run, ops, canEdit } = useEdit()
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null)
   const flow = useMemo(
     () => buildFlow(tree.people, tree.unions, selectedId),
@@ -79,6 +79,7 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
         minZoom={0.03}
         maxZoom={2.5}
         nodesConnectable={false}
+        nodesDraggable={canEdit}
         elementsSelectable={false}
         onlyRenderVisibleElements
         proOptions={{ hideAttribution: true }}
@@ -104,22 +105,24 @@ export function TreeCanvas({ tree, allPeople, selectedId, onSelect, focusTick, o
           nodeColor={(n) => (n.type === 'union' ? 'transparent' : 'var(--muted-foreground)')}
         />
       </ReactFlow>
-      <Button
-        variant="outline"
-        size="sm"
-        className="absolute top-3 left-28 z-10"
-        onClick={async () => {
-          const c = rf.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
-          const pos = relativePosition('partner', { x: c.x - 176, y: c.y }, allPeople)
-          const id = await run(async () => {
-            const r = await ops.createPerson({ name: hu.panel.newPersonName, ...pos })
-            return { result: r.id, undo: r.undo }
-          })
-          if (id) onNewPerson(id)
-        }}
-      >
-        {hu.edit.newPerson}
-      </Button>
+      {canEdit && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="absolute top-3 left-28 z-10"
+          onClick={async () => {
+            const c = rf.screenToFlowPosition({ x: innerWidth / 2, y: innerHeight / 2 })
+            const pos = relativePosition('partner', { x: c.x - 176, y: c.y }, allPeople)
+            const id = await run(async () => {
+              const r = await ops.createPerson({ name: hu.panel.newPersonName, ...pos })
+              return { result: r.id, undo: r.undo }
+            })
+            if (id) onNewPerson(id)
+          }}
+        >
+          {hu.edit.newPerson}
+        </Button>
+      )}
       <Button
         variant="outline"
         size="sm"
