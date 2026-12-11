@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { z } from 'zod'
 import { inviteResult, roleSchema, usersSchema, type Role } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -20,8 +21,6 @@ import { useSession } from '../auth/useSession'
 
 const usersKey = ['users']
 const ok = z.object({ ok: z.boolean() })
-const selectClass = 'border-input bg-background h-9 rounded-ui border px-2 text-sm'
-
 const errorText = (e: unknown) =>
   (e instanceof ApiError && (hu.users.errors as Record<string, string>)[e.code]) || hu.edit.failed
 
@@ -39,20 +38,15 @@ function RoleSelect({
   label: string
 }) {
   return (
-    <select
+    <Select
       id={id}
       aria-label={label}
-      className={selectClass}
+      className="w-28"
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(roleSchema.parse(e.target.value))}
-    >
-      {roleSchema.options.map((r) => (
-        <option key={r} value={r}>
-          {hu.users.roles[r]}
-        </option>
-      ))}
-    </select>
+      onValueChange={onChange}
+      options={roleSchema.options.map((r) => ({ value: r, label: hu.users.roles[r] }))}
+    />
   )
 }
 

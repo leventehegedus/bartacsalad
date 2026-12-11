@@ -2,6 +2,7 @@ import { Pencil, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { fieldsInput, personCreateInput, type Field, type Person, type Union } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { hu } from '@/content/hu'
@@ -84,20 +85,14 @@ function Editor({
             onChange={(e) => set(i, e.target.value)}
           />
         ) : s.kind === 'sex' ? (
-          <select
+          <Select
             key={s.label}
             aria-label={s.label}
             autoFocus={i === 0}
-            className="border-input bg-background h-9 rounded-ui border px-2 text-sm"
-            value={values[i]}
-            onChange={(e) => set(i, e.target.value)}
-          >
-            {SEXES.map((x) => (
-              <option key={x} value={x}>
-                {hu.panel.sexLabels[x]}
-              </option>
-            ))}
-          </select>
+            value={values[i] ?? ''}
+            onValueChange={(v) => set(i, v)}
+            options={SEXES.map((x) => ({ value: x, label: hu.panel.sexLabels[x] }))}
+          />
         ) : (
           <Input
             key={s.label}

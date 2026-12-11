@@ -30,7 +30,8 @@ test('an admin invites someone, who sets a password and gets the given role', as
   await page.getByRole('button', { name: 'Felhasználók' }).click()
   const dialog = page.getByRole('dialog', { name: 'Felhasználók és jogosultságok' })
   await dialog.getByLabel('Email cím').fill('uj.szerkeszto@example.com')
-  await dialog.getByLabel('Jogosultság', { exact: true }).selectOption('viewer')
+  await dialog.getByLabel('Jogosultság', { exact: true }).click()
+  await page.getByRole('option', { name: 'Néző' }).click()
   await dialog.getByRole('button', { name: 'Meghívás' }).click()
   // The e2e API has no mail service, so the link is shown to copy.
   const link = await dialog.getByRole('textbox', { name: 'Link másolása' }).inputValue()
@@ -53,7 +54,8 @@ test('an admin invites someone, who sets a password and gets the given role', as
   await expect(other.getByRole('button', { name: 'Új személy' })).toHaveCount(0)
 
   // promoting to admin applies without logging in again
-  await dialog.getByLabel('Jogosultság: uj.szerkeszto@example.com').selectOption('admin')
+  await dialog.getByLabel('Jogosultság: uj.szerkeszto@example.com').click()
+  await page.getByRole('option', { name: 'Admin' }).click()
   await expect(dialog.getByText('meghívva, még nem lépett be')).toHaveCount(0)
   await other.reload()
   await expect(other.getByRole('button', { name: 'Új személy' })).toBeVisible()

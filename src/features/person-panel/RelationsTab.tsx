@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { RelativeType, Tree } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -132,21 +133,19 @@ export function RelationsTab({
             {needsUnion && (
               <div className="flex flex-col gap-1">
                 <Label htmlFor="rel-union">{hu.panel.withPartner}</Label>
-                <select
+                <Select
                   id="rel-union"
-                  className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
                   value={chosenUnion}
-                  onChange={(e) => setUnionId(e.target.value)}
-                >
-                  {mine.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.partners
+                  onValueChange={setUnionId}
+                  options={mine.map((u) => ({
+                    value: u.id,
+                    label:
+                      u.partners
                         .filter((p) => p !== personId)
                         .map((p) => byId.get(p)?.name)
-                        .join(', ') || '—'}
-                    </option>
-                  ))}
-                </select>
+                        .join(', ') || '—',
+                  }))}
+                />
               </div>
             )}
             <div className="flex flex-wrap gap-1.5">
@@ -162,18 +161,12 @@ export function RelationsTab({
             <h3 className="label-mono text-muted-foreground border-b pb-1">{hu.panel.linkExisting}</h3>
             <div className="flex flex-col gap-1">
               <Label htmlFor="link-type">{hu.panel.linkAs}</Label>
-              <select
+              <Select
                 id="link-type"
-                className="border-input bg-background h-10 rounded-ui border px-2 text-sm"
                 value={linkType}
-                onChange={(e) => setLinkType(e.target.value as RelativeType)}
-              >
-                {TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {hu.panel.relTypes[t]}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setLinkType}
+                options={TYPES.map((t) => ({ value: t, label: hu.panel.relTypes[t] }))}
+              />
             </div>
             <SearchBox
               people={tree.people.filter((p) => p.id !== personId)}
