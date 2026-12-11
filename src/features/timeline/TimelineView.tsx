@@ -2,17 +2,17 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, BookOpen, ImageIcon } from 'luc
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Person, Photo, Story, Union } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { hu } from '@/content/hu'
 import { sexClass } from '@/features/canvas/sexClass'
 import { parentsOf } from '@/lib/graph'
 import { formatStoryDate } from '@/lib/dates'
 import { nameLookup } from '@/lib/people'
 import { photoDate, photoUrl, sortPhotos } from '@/lib/photos'
+import { excerpt } from '@/lib/text'
 import { newestFirst, timelineGroups, withEvents } from '@/lib/timeline'
 import { Viewer, type PeopleCtx } from '../photos/PhotosTab'
 import { PeopleLinks } from '../search/PeoplePicker'
-import { StoryCard } from '../stories/StoriesTab'
+import { StoryDialog } from '../stories/StoriesTab'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -272,6 +272,9 @@ function EventRow({
               >
                 {event.story.title}
               </button>
+              {event.story.text && (
+                <span className="text-muted-foreground text-sm break-words">{excerpt(event.story.text)}</span>
+              )}
               {storyPhotos.length > 0 && (
                 <span className="flex flex-wrap gap-1">
                   {storyPhotos.map((ph, i) => (
@@ -300,7 +303,7 @@ function EventRow({
               />
             </>
           ) : (
-            event.photo.description && <span className="text-sm">{event.photo.description}</span>
+            event.photo.description && <span className="text-sm">{excerpt(event.photo.description)}</span>
           )}
         </span>
       </div>
@@ -311,22 +314,7 @@ function EventRow({
         ctx={ctx}
       />
       {event.kind === 'story' && (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
-            <DialogTitle className="sr-only">{event.story.title}</DialogTitle>
-            <DialogDescription className="sr-only">{hu.timeline.story}</DialogDescription>
-            <StoryCard
-              story={event.story}
-              ctx={{
-                ...ctx,
-                onSelect: (id) => {
-                  setOpen(false)
-                  ctx.onSelect(id)
-                },
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+        <StoryDialog story={event.story} ctx={ctx} open={open} onOpenChange={setOpen} />
       )}
     </li>
   )
