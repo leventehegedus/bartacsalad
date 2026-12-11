@@ -21,7 +21,7 @@ test('the shared login only reads', async ({ page }) => {
   await panel.getByRole('tab', { name: 'Kapcsolatok' }).click()
   await expect(panel.getByRole('button', { name: /^Kapcsolat megszüntetése/ })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Személy törlése' })).toHaveCount(0)
-  await panel.getByRole('tab', { name: 'Képek' }).click()
+  await panel.getByRole('tab', { name: 'Galéria' }).click()
   await expect(panel.getByRole('button', { name: 'Képek feltöltése' })).toHaveCount(0)
 })
 

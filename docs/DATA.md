@@ -1,6 +1,6 @@
 # Data
 
-Tables: `person`, `field` (custom fields), `union`, `union_partner` (1–2 per union), `union_child` (primary key `person_id`: one parent union per person), `photo`, `login_attempt`. Schema: `server/db/schema.ts`; migrations in `drizzle/`.
+Tables: `person`, `field` (custom fields), `story` (free text with optional year, per person), `union`, `union_partner` (1–2 per union), `union_child` (primary key `person_id`: one parent union per person), `photo`, `login_attempt`. Schema: `server/db/schema.ts`; migrations in `drizzle/`.
 
 **Dates are free text** (`1944.06.05`, `197?.??.??`, `1975???`, `???`, `1994.07.16 - 2003.05.09`, `első házasság`). Stored exactly as typed. `src/lib/dates.ts` derives a sort year (unknown digits become 0) and never rejects input.
 

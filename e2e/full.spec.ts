@@ -36,8 +36,15 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await panel.getByRole('button', { name: 'Mentés' }).last().click()
   await expect(page.getByRole('status')).toHaveText('Elmentve')
 
+  // story with year
+  await panel.getByRole('tab', { name: 'Történetek' }).click()
+  await panel.getByLabel('Év').fill('1990')
+  await panel.getByLabel('Történet', { exact: true }).fill('Első iskolanap')
+  await panel.getByRole('button', { name: 'Új történet' }).click()
+  await expect(panel.getByText('Első iskolanap')).toBeVisible()
+
   // photo with year and description
-  await panel.getByRole('tab', { name: 'Képek' }).click()
+  await panel.getByRole('tab', { name: 'Galéria' }).click()
   await panel.locator('#photo-input').setInputFiles({ name: 'proba.png', mimeType: 'image/png', buffer: png })
   await expect(panel.getByText('Kész')).toBeVisible()
   await panel.getByLabel('Év').fill('1999')
@@ -55,7 +62,9 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
   await expect(p2.getByRole('definition').filter({ hasText: 'Teszt Általános' })).toBeVisible()
   await p2.getByRole('tab', { name: 'Kapcsolatok' }).click()
   await expect(p2.getByRole('button', { name: /^Próba Szülő/ })).toBeVisible()
-  await p2.getByRole('tab', { name: 'Képek' }).click()
+  await p2.getByRole('tab', { name: 'Történetek' }).click()
+  await expect(p2.getByText('Első iskolanap')).toBeVisible()
+  await p2.getByRole('tab', { name: 'Galéria' }).click()
   await expect(p2.getByLabel('Év')).toHaveValue('1999')
   await expect(p2.getByLabel('Leírás')).toHaveValue('Ballagás')
   const img = p2.getByRole('img', { name: 'Ballagás' })

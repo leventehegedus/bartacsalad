@@ -14,6 +14,8 @@ import {
   personRefInput,
   photoPatchInput,
   photoRegisterInput,
+  storyInput,
+  storyPatchInput,
   uploadTokenInput,
   relativeInput,
   unionCreateInput,
@@ -254,6 +256,18 @@ export function createApp({ db, config, blob = vercelBlob, mail }: AppDeps) {
       // Paths carry a random suffix and never change, so the browser may keep them; never shared caches.
       headers: { 'content-type': file.contentType, 'cache-control': 'private, max-age=31536000, immutable' },
     })
+  })
+
+  // ---- stories ----
+  app.post('/people/:id/stories', async (c) =>
+    c.json(await repo.addStory(db, c.req.param('id'), await body(c, storyInput)), 201),
+  )
+  app.patch('/stories/:id', async (c) =>
+    c.json(await repo.updateStory(db, c.req.param('id'), await body(c, storyPatchInput))),
+  )
+  app.delete('/stories/:id', async (c) => {
+    await repo.deleteStory(db, c.req.param('id'))
+    return c.json({ ok: true })
   })
 
   app.post('/unions', async (c) =>

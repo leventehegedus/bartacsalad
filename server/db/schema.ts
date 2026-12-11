@@ -100,6 +100,21 @@ export const photo = pgTable(
   (t) => [index('photo_person_idx').on(t.personId)],
 )
 
+// Free-text stories about a person, each with an optional year.
+export const story = pgTable(
+  'story',
+  {
+    id: text('id').primaryKey(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    year: integer('year'),
+    text: text('text').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('story_person_idx').on(t.personId)],
+)
+
 export const loginAttempt = pgTable(
   'login_attempt',
   {

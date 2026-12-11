@@ -103,6 +103,10 @@ export const photoPatchInput = z.object({
   position: z.int().min(0).optional(),
 })
 
+const yearInput = z.int().min(1800).max(new Date().getFullYear()).nullable()
+export const storyInput = z.object({ year: yearInput.default(null), text: str(20_000).trim().min(1) })
+export const storyPatchInput = z.object({ year: yearInput, text: str(20_000).trim().min(1) }).partial()
+
 // ---- Outputs ----
 export const personSchema = z.object({
   id: z.string(),
@@ -142,17 +146,25 @@ export const photoSchema = z.object({
   description: z.string(),
   position: z.int(),
 })
+export const storySchema = z.object({
+  id: z.string(),
+  personId: z.string(),
+  year: z.int().nullable(),
+  text: z.string(),
+})
 export const treeSchema = z.object({
   people: z.array(personSchema),
   fields: z.array(fieldSchema),
   unions: z.array(unionSchema),
   photos: z.array(photoSchema),
+  stories: z.array(storySchema),
 })
 
 export type Person = z.infer<typeof personSchema>
 export type Field = z.infer<typeof fieldSchema>
 export type Union = z.infer<typeof unionSchema>
 export type Photo = z.infer<typeof photoSchema>
+export type Story = z.infer<typeof storySchema>
 export type Tree = z.infer<typeof treeSchema>
 export type PersonPatch = z.infer<typeof personPatchInput>
 

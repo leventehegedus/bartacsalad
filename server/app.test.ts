@@ -414,3 +414,27 @@ describe('photos', () => {
     ).toBe(400)
   })
 })
+
+describe('stories', () => {
+  type St = { id: string; year: number | null; text: string }
+  it('adds, lists chronologically, edits and deletes stories; viewers cannot write', async () => {
+    const { call, viewerCookie } = await testApp()
+    const me = (await json<Person>(await call('POST', '/people', { name: 'Mesélő' }))).id
+    expect((await call('POST', `/people/${me}/stories`, { text: '   ' })).status).toBe(400)
+    expect((await call('POST', `/people/${me}/stories`, { text: 'x', year: 1700 })).status).toBe(400)
+    expect((await call('POST', '/people/nobody/stories', { text: 'x' })).status).toBe(404)
+    const late = await json<St>(await call('POST', `/people/${me}/stories`, { text: 'Később', year: 1980 }))
+    await call('POST', `/people/${me}/stories`, { text: 'Év nélkül' })
+    await call('POST', `/people/${me}/stories`, { text: 'Korábban', year: 1950 })
+    const order = async () => (await json<Tree>(await call('GET', '/tree'))).stories.map((s) => s.text)
+    expect(await order()).toEqual(['Korábban', 'Később', 'Év nélkül'])
+    const edited = await json<St>(await call('PATCH', `/stories/${late.id}`, { year: null, text: 'Átírva' }))
+    expect(edited).toMatchObject({ year: null, text: 'Átírva' })
+    expect((await call('DELETE', `/stories/${late.id}`, undefined, { cookie: viewerCookie })).status).toBe(403)
+    expect((await call('DELETE', `/stories/${late.id}`)).status).toBe(200)
+    expect((await call('DELETE', `/stories/${late.id}`)).status).toBe(404)
+    expect(await order()).toEqual(['Korábban', 'Év nélkül'])
+    await call('DELETE', `/people/${me}`)
+    expect(await order()).toEqual([])
+  })
+})

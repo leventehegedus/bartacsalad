@@ -7,7 +7,7 @@ import {
   type UnionLinks,
 } from '../src/lib/graph.js'
 import type { FamilyFile } from '../src/lib/import.js'
-import type { Photo, Tree } from '../shared/schemas.js'
+import type { Photo, Story, Tree } from '../shared/schemas.js'
 import type { z } from 'zod'
 import type {
   fieldsInput,
@@ -16,11 +16,13 @@ import type {
   personPatchInput,
   photoPatchInput,
   photoRegisterInput,
+  storyInput,
+  storyPatchInput,
 } from '../shared/schemas.js'
 import { schema, type Db } from './db/client.js'
 import { AppError } from './errors.js'
 
-const { person, field, union, unionPartner, unionChild, photo, loginAttempt } = schema
+const { person, field, union, unionPartner, unionChild, photo, story, loginAttempt } = schema
 const newId = () => crypto.randomUUID()
 
 const personCols = {
@@ -47,6 +49,7 @@ const photoCols = {
   description: photo.description,
   position: photo.position,
 }
+const storyCols = { id: story.id, personId: story.personId, year: story.year, text: story.text }
 
 // ---------- reads ----------
 
@@ -64,11 +67,16 @@ export async function loadUnionLinks(db: Db): Promise<UnionLinks[]> {
 }
 
 export async function getTree(db: Db): Promise<Tree> {
-  const [people, fields, unions, photos, links] = await Promise.all([
+  const [people, fields, unions, photos, stories, links] = await Promise.all([
     db.select(personCols).from(person).orderBy(asc(person.createdAt), asc(person.id)),
     db.select().from(field).orderBy(asc(field.position)),
     db.select().from(union).orderBy(asc(union.id)),
     db.select(photoCols).from(photo).orderBy(asc(photo.position), asc(photo.createdAt)),
+    // Chronological; stories without a year come last.
+    db
+      .select(storyCols)
+      .from(story)
+      .orderBy(sql`${story.year} asc nulls last`, asc(story.createdAt)),
     loadUnionLinks(db),
   ])
   const byId = new Map(links.map((l) => [l.id, l]))
@@ -81,6 +89,7 @@ export async function getTree(db: Db): Promise<Tree> {
       children: byId.get(u.id)?.children ?? [],
     })),
     photos,
+    stories,
   }
 }
 
@@ -415,6 +424,36 @@ export async function deletePhoto(db: Db, id: string): Promise<string[]> {
     await tx.delete(photo).where(eq(photo.id, id))
     return [row.blobPath, row.thumbPath]
   })
+}
+
+// ---------- stories ----------
+
+export async function addStory(db: Db, personId: string, input: z.infer<typeof storyInput>): Promise<Story> {
+  await requirePeople(db, [personId])
+  const [row] = await db
+    .insert(story)
+    .values({ ...input, id: newId(), personId })
+    .returning(storyCols)
+  return row!
+}
+
+export async function updateStory(
+  db: Db,
+  id: string,
+  patch: z.infer<typeof storyPatchInput>,
+): Promise<Story> {
+  const [row] = await db
+    .update(story)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(story.id, id))
+    .returning(storyCols)
+  if (!row) throw new AppError(404, 'not_found')
+  return row
+}
+
+export async function deleteStory(db: Db, id: string) {
+  const [row] = await db.delete(story).where(eq(story.id, id)).returning({ id: story.id })
+  if (!row) throw new AppError(404, 'not_found')
 }
 
 // ---------- login rate limit ----------

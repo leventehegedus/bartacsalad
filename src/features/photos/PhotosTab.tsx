@@ -280,7 +280,7 @@ export function PhotosTab({ person, photos }: { person: Person; photos: Photo[] 
       {sorted.length === 0 ? (
         <p className="text-muted-foreground text-sm">{hu.photos.empty}</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
           {sorted.map((p, i) => (
             <PhotoCard
               key={`${p.id}:${p.year}:${p.description}`}
