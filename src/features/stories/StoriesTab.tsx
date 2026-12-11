@@ -82,7 +82,7 @@ function StoryForm({
         {tagged.length > 0 && (
           <ul className="flex flex-wrap gap-1">
             {tagged.map((pid) => (
-              <li key={pid} className="flex items-center gap-1 border px-2 py-0.5 text-sm">
+              <li key={pid} className="rounded-ui flex items-center gap-1 border px-2 py-0.5 text-sm">
                 {ctx.nameOf(pid)}
                 <button
                   type="button"
@@ -129,7 +129,7 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
     })
   if (editing)
     return (
-      <li className="border p-3">
+      <li className="rounded-ui border p-3">
         <StoryForm
           id={story.id}
           ctx={ctx}
@@ -140,7 +140,7 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
       </li>
     )
   return (
-    <li className="flex flex-col gap-1 border p-3">
+    <li className="rounded-ui flex flex-col gap-1 border p-3">
       <span className="text-sm font-medium">{story.year ?? hu.stories.unknownYear}</span>
       <p className="text-sm break-words whitespace-pre-wrap">{story.text}</p>
       <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">

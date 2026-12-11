@@ -75,7 +75,7 @@ function Uploader({ personId }: { personId: string }) {
       {jobs.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
           {jobs.map((j) => (
-            <li key={j.key} className="flex flex-col gap-1 border border-dashed p-2">
+            <li key={j.key} className="rounded-ui flex flex-col gap-1 border border-dashed p-2">
               <span className="truncate">{j.file.name}</span>
               {j.state === 'working' && (
                 <progress
@@ -115,7 +115,7 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
   const isProfile = person.profilePhotoId === photo.id
   if (!canEdit)
     return (
-      <li className="flex flex-col gap-1 border p-2">
+      <li className="rounded-ui flex flex-col gap-1 border p-2">
         <button
           type="button"
           onClick={onOpen}
@@ -139,7 +139,7 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
       await qc.invalidateQueries({ queryKey: treeKey })
     })
   return (
-    <li className="flex flex-col gap-2 border p-2">
+    <li className="rounded-ui flex flex-col gap-2 border p-2">
       <button
         type="button"
         onClick={onOpen}
