@@ -8,7 +8,7 @@ Stack: React + Vite + Tailwind v4 + shadcn/ui (Radix), `@xyflow/react`, Hono on 
 
 ```sh
 pnpm install
-pnpm local                         # http://localhost:5180, login barta / barta
+pnpm local                         # http://localhost:5180
 ```
 
 `pnpm local` needs no cloud service and no `.env.local`. The database is PGlite in `.data/db` and photos are files in `.data/blobs` (both git-ignored). On first start it is filled from `seed/family.json` if that file exists, else from the invented test family. Delete `.data/` to start over. It uses ports 5180 and 3001, so it can run next to the e2e servers.
@@ -28,7 +28,7 @@ Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
 
 ## Known risks
 
-- **Weak shared password** (`barta` / `barta`) is an explicit choice for the first version. Change `AUTH_PASSWORD` in Vercel at any time, no code change needed.
+- **Weak shared password** is an explicit choice for the first version. Change `AUTH_PASSWORD` in Vercel at any time, no code change needed.
 - One shared account, no per-user audit trail.
 - Preview and Development currently share the Production Neon database; create a Neon branch for Preview before relying on preview deployments.
 - Concurrent edits are guarded by per-record versions (409 on stale writes), not merged.
