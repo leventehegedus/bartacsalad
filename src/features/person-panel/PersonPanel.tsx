@@ -4,7 +4,7 @@ import type { Tree } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hu } from '@/content/hu'
-import { personLabel } from '@/lib/people'
+import { nameLookup } from '@/lib/people'
 import { PhotosTab } from '../photos/PhotosTab'
 import { StoriesTab } from '../stories/StoriesTab'
 import { DataTab } from './DataTab'
@@ -26,6 +26,7 @@ export function PersonPanel({
   onShowLine: () => void
 }) {
   const byId = useMemo(() => new Map(tree.people.map((p) => [p.id, p])), [tree.people])
+  const nameOf = useMemo(() => nameLookup(tree.people, hu.tree.untitled), [tree.people])
   const [wide, setWide] = useState(false)
   const p = byId.get(personId)
   if (!p) return null
@@ -84,16 +85,18 @@ export function PersonPanel({
             <StoriesTab
               personId={p.id}
               stories={tree.stories.filter((s) => s.personId === p.id || s.people.includes(p.id))}
+              photos={tree.photos}
               people={tree.people}
-              nameOf={(id) => {
-                const o = byId.get(id)
-                return o ? personLabel({ ...o, name: o.name || hu.tree.untitled }) : hu.tree.untitled
-              }}
+              nameOf={nameOf}
               onSelect={onSelect}
             />
           </TabsContent>
           <TabsContent value="photos">
-            <PhotosTab person={p} photos={tree.photos.filter((ph) => ph.personId === p.id)} />
+            <PhotosTab
+              person={p}
+              photos={tree.photos.filter((ph) => ph.personId === p.id || ph.people.includes(p.id))}
+              ctx={{ people: tree.people, nameOf, onSelect }}
+            />
           </TabsContent>
           <TabsContent value="relations">
             <RelationsTab tree={tree} personId={p.id} onSelect={(id) => onSelect(id || null)} />

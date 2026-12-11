@@ -47,7 +47,7 @@ test('section 12 smoke: person, child, field, photo, reload, logout, 401', async
 
   // photo with year and description
   await panel.getByRole('tab', { name: 'Galéria' }).click()
-  await panel.locator('#photo-input').setInputFiles({ name: 'proba.png', mimeType: 'image/png', buffer: png })
+  await panel.locator('input[type=file]').setInputFiles({ name: 'proba.png', mimeType: 'image/png', buffer: png })
   await expect(panel.getByText('Kész')).toBeVisible()
   await panel.getByLabel('Év').fill('1999')
   await panel.getByLabel('Leírás').fill('Ballagás')

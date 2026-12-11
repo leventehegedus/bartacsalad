@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
-import type { Person, Story } from '@shared/schemas'
+import type { Photo, Story } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,15 +16,15 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { hu } from '@/content/hu'
 import { api } from '@/lib/api'
-import { parseYear } from '@/lib/photos'
+import { parseYear, photoUrl, sortPhotos } from '@/lib/photos'
 import { useEdit } from '../edit/EditProvider'
-import { SearchBox } from '../search/SearchBox'
+import { Uploader, Viewer, type PeopleCtx } from '../photos/PhotosTab'
+import { PeopleLinks, PeoplePicker } from '../search/PeoplePicker'
 import { treeKey } from '../edit/ops'
 
 const out = z.unknown()
 
-type Ctx = { personId: string; people: Person[]; nameOf: (id: string) => string; onSelect: (id: string) => void }
-
+type Ctx = PeopleCtx & { personId: string; photos: Photo[] }
 
 function StoryForm({
   id,
@@ -77,31 +77,13 @@ function StoryForm({
         <Label htmlFor={`st-${id}`}>{hu.stories.text}</Label>
         <Textarea id={`st-${id}`} rows={5} value={text} onChange={(e) => setText(e.target.value)} />
       </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium">{hu.stories.people}</span>
-        {tagged.length > 0 && (
-          <ul className="flex flex-wrap gap-1">
-            {tagged.map((pid) => (
-              <li key={pid} className="rounded-ui flex items-center gap-1 border px-2 py-0.5 text-sm">
-                {ctx.nameOf(pid)}
-                <button
-                  type="button"
-                  className="text-muted-foreground hover:text-foreground"
-                  aria-label={`${hu.stories.removePerson}: ${ctx.nameOf(pid)}`}
-                  onClick={() => setTagged((t) => t.filter((x) => x !== pid))}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <SearchBox
-          label={hu.stories.addPerson}
-          people={ctx.people.filter((p) => p.id !== owner && !tagged.includes(p.id))}
-          onPick={(pid) => setTagged((t) => [...t, pid])}
-        />
-      </div>
+      <PeoplePicker
+        people={ctx.people}
+        value={tagged}
+        onChange={setTagged}
+        exclude={owner}
+        nameOf={ctx.nameOf}
+      />
       <div className="flex gap-1">
         <Button type="submit" size="sm" disabled={!ok}>
           {story ? hu.panel.save : hu.stories.add}
@@ -121,6 +103,8 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [open, setOpen] = useState<number | null>(null)
+  const photos = sortPhotos(ctx.photos.filter((ph) => ph.storyId === story.id))
   const call = (method: 'PATCH' | 'DELETE', body?: unknown) =>
     run(async () => {
       await api(method, `/stories/${story.id}`, out, body)
@@ -143,20 +127,37 @@ function StoryItem({ story, ctx }: { story: Story; ctx: Ctx }) {
     <li className="rounded-ui flex flex-col gap-1 border p-3">
       <span className="text-sm font-medium">{story.year ?? hu.stories.unknownYear}</span>
       <p className="text-sm break-words whitespace-pre-wrap">{story.text}</p>
-      <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
-        {hu.stories.people}:
-        {[story.personId, ...story.people].map((pid) =>
-          pid === ctx.personId ? (
-            <span key={pid} className="text-foreground font-medium">
-              {ctx.nameOf(pid)}
-            </span>
-          ) : (
-            <button key={pid} type="button" className="underline" onClick={() => ctx.onSelect(pid)}>
-              {ctx.nameOf(pid)}
-            </button>
-          ),
-        )}
-      </p>
+      <PeopleLinks
+        ids={[story.personId, ...story.people]}
+        currentId={ctx.personId}
+        nameOf={ctx.nameOf}
+        onSelect={ctx.onSelect}
+      />
+      {photos.length > 0 && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1">
+          {photos.map((ph, i) => (
+            <li key={ph.id}>
+              <button
+                type="button"
+                onClick={() => setOpen(i)}
+                aria-label={`${hu.photos.open}: ${ph.description || ph.year || ''}`}
+                className="rounded-ui block w-full overflow-hidden"
+              >
+                <img
+                  src={photoUrl(ph.id, 'thumb')}
+                  alt={ph.description}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover"
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Viewer photos={photos} index={open} onIndex={setOpen} />
+      {canEdit && (
+        <Uploader personId={story.personId} storyId={story.id} year={story.year} label={hu.stories.addPhotos} />
+      )}
       {canEdit && (
         <div className="flex gap-1">
           <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>

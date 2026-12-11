@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { z } from 'zod'
 import type { Person, Photo } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,7 @@ import { api } from '@/lib/api'
 import { ACCEPTED_TYPES, parseYear, photoUrl, sortPhotos } from '@/lib/photos'
 import { useEdit } from '../edit/EditProvider'
 import { treeKey } from '../edit/ops'
+import { PeopleLinks, PeoplePicker } from '../search/PeoplePicker'
 import { PhotoError, uploadPhoto } from './upload'
 
 type Job = { key: string; file: File; state: 'working' | 'done' | 'error'; progress: number; error?: string }
@@ -26,8 +27,25 @@ function errorText(e: unknown) {
   return e instanceof PhotoError ? hu.photos[e.reason] : hu.photos.failed
 }
 
-function Uploader({ personId }: { personId: string }) {
+export type PeopleCtx = {
+  people: Person[]
+  nameOf: (id: string) => string
+  onSelect: (id: string) => void
+}
+
+export function Uploader({
+  personId,
+  storyId,
+  year,
+  label = hu.photos.upload,
+}: {
+  personId: string
+  storyId?: string
+  year?: number | null
+  label?: string
+}) {
   const qc = useQueryClient()
+  const inputId = useId()
   const [jobs, setJobs] = useState<Job[]>([])
   const input = useRef<HTMLInputElement>(null)
   const patch = (key: string, p: Partial<Job>) =>
@@ -36,7 +54,7 @@ function Uploader({ personId }: { personId: string }) {
   const start = async (job: Job) => {
     patch(job.key, { state: 'working', progress: 0, error: undefined })
     try {
-      await uploadPhoto(personId, job.file, (f) => patch(job.key, { progress: f }))
+      await uploadPhoto(personId, job.file, (f) => patch(job.key, { progress: f }), { storyId, year })
       patch(job.key, { state: 'done', progress: 1 })
       await qc.invalidateQueries({ queryKey: treeKey })
     } catch (e) {
@@ -62,15 +80,15 @@ function Uploader({ personId }: { personId: string }) {
     <div className="flex flex-col gap-2">
       <input
         ref={input}
-        id="photo-input"
+        id={inputId}
         type="file"
         multiple
         accept={[...ACCEPTED_TYPES, '.heic', '.heif'].join(',')}
         className="sr-only"
         onChange={(e) => onFiles(e.target.files)}
       />
-      <Button type="button" onClick={() => input.current?.click()}>
-        {hu.photos.upload}
+      <Button type="button" variant={storyId ? 'outline' : 'default'} onClick={() => input.current?.click()}>
+        {label}
       </Button>
       {jobs.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
@@ -104,15 +122,29 @@ function Uploader({ personId }: { personId: string }) {
 
 const photoOut = z.unknown()
 
-function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; onOpen: () => void }) {
+function PhotoCard({
+  photo,
+  person,
+  ctx,
+  onOpen,
+}: {
+  photo: Photo
+  person: Person
+  ctx: PeopleCtx
+  onOpen: () => void
+}) {
   const { run, ops, canEdit } = useEdit()
   const qc = useQueryClient()
   const [year, setYear] = useState(photo.year?.toString() ?? '')
   const [desc, setDesc] = useState(photo.description)
+  const [tagged, setTagged] = useState(photo.people)
   const [confirming, setConfirming] = useState(false)
   const parsedYear = parseYear(year)
-  const dirty = parsedYear !== photo.year || desc !== photo.description
+  const dirty =
+    parsedYear !== photo.year || desc !== photo.description || tagged.join() !== photo.people.join()
   const isProfile = person.profilePhotoId === photo.id
+  const isOwner = photo.personId === person.id
+  const everyone = [photo.personId, ...photo.people]
   if (!canEdit)
     return (
       <li className="rounded-ui flex flex-col gap-1 border p-2">
@@ -131,11 +163,12 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
         </button>
         <span className="text-sm font-medium">{photo.year ?? hu.photos.unknownYear}</span>
         {photo.description && <span className="text-sm">{photo.description}</span>}
+        <PeopleLinks ids={everyone} currentId={person.id} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
       </li>
     )
   const save = () =>
     void run(async () => {
-      await api('PATCH', `/photos/${photo.id}`, photoOut, { year: parsedYear, description: desc })
+      await api('PATCH', `/photos/${photo.id}`, photoOut, { year: parsedYear, description: desc, people: tagged })
       await qc.invalidateQueries({ queryKey: treeKey })
     })
   return (
@@ -169,13 +202,23 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
         <Label htmlFor={`pd-${photo.id}`}>{hu.photos.description}</Label>
         <Input id={`pd-${photo.id}`} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </div>
+      {!isOwner && (
+        <PeopleLinks ids={[photo.personId]} nameOf={ctx.nameOf} onSelect={ctx.onSelect} />
+      )}
+      <PeoplePicker
+        people={ctx.people}
+        value={tagged}
+        onChange={setTagged}
+        exclude={photo.personId}
+        nameOf={ctx.nameOf}
+      />
       <div className="flex flex-wrap gap-1">
         <Button type="button" size="sm" disabled={!dirty || parsedYear === undefined} onClick={save}>
           {hu.panel.save}
         </Button>
         {isProfile ? (
           <span className="text-muted-foreground self-center px-2 text-xs">{hu.photos.isProfile}</span>
-        ) : (
+        ) : !isOwner ? null : (
           <Button
             type="button"
             size="sm"
@@ -218,7 +261,7 @@ function PhotoCard({ photo, person, onOpen }: { photo: Photo; person: Person; on
   )
 }
 
-function Viewer({
+export function Viewer({
   photos,
   index,
   onIndex,
@@ -270,7 +313,7 @@ function Viewer({
   )
 }
 
-export function PhotosTab({ person, photos }: { person: Person; photos: Photo[] }) {
+export function PhotosTab({ person, photos, ctx }: { person: Person; photos: Photo[]; ctx: PeopleCtx }) {
   const sorted = sortPhotos(photos)
   const [open, setOpen] = useState<number | null>(null)
   const { canEdit } = useEdit()
@@ -283,9 +326,10 @@ export function PhotosTab({ person, photos }: { person: Person; photos: Photo[] 
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
           {sorted.map((p, i) => (
             <PhotoCard
-              key={`${p.id}:${p.year}:${p.description}`}
+              key={`${p.id}:${p.year}:${p.description}:${p.people.join()}`}
               photo={p}
               person={person}
+              ctx={ctx}
               onOpen={() => setOpen(i)}
             />
           ))}

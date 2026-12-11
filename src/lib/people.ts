@@ -10,6 +10,15 @@ export function lifeText(p: Pick<Person, 'birthDate' | 'deathDate'>): string {
 export const personLabel = (p: Pick<Person, 'name' | 'birthDate'>) =>
   p.name + (p.birthDate ? ` (${p.birthDate})` : '')
 
+/** Name lookup that never shows an empty name: unnamed people get `untitled` plus their birth date. */
+export function nameLookup(people: Pick<Person, 'id' | 'name' | 'birthDate'>[], untitled: string) {
+  const byId = new Map(people.map((p) => [p.id, p]))
+  return (id: string) => {
+    const p = byId.get(id)
+    return p ? personLabel({ ...p, name: p.name || untitled }) : untitled
+  }
+}
+
 /** Lower-case and strip accents so "Hegedus" finds "Hegedüs". */
 export const normalize = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 

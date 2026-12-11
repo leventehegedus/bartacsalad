@@ -1,28 +1,53 @@
+import { BookOpen, ImageIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import type { Person, Union } from '@shared/schemas'
+import type { Person, Photo, Story, Union } from '@shared/schemas'
+import { Button } from '@/components/ui/button'
 import { hu } from '@/content/hu'
 import { sexClass } from '@/features/canvas/sexClass'
 import { parentsOf } from '@/lib/graph'
-import { timelineGroups } from '@/lib/timeline'
+import { nameLookup } from '@/lib/people'
+import { photoUrl } from '@/lib/photos'
+import { timelineGroups, withEvents } from '@/lib/timeline'
+import { PeopleLinks } from '../search/PeoplePicker'
 import { cn } from '@/lib/utils'
 
 type Props = {
   people: Person[]
   unions: Union[]
+  stories: Story[]
+  photos: Photo[]
   /** Show only these people (estimates still use the whole family). */
   only?: Set<string> | null
   selectedId: string | null
   onSelect: (id: string) => void
 }
 
-export function TimelineView({ people, unions, only, selectedId, onSelect }: Props) {
+type Event = { kind: 'story'; story: Story } | { kind: 'photo'; photo: Photo }
+
+export function TimelineView({ people, unions, stories, photos, only, selectedId, onSelect }: Props) {
+  const [show, setShow] = useState({ stories: false, photos: false })
   const groups = useMemo(() => {
     const all = timelineGroups(people, unions)
-    if (!only) return all
-    return all
-      .map((g) => ({ ...g, people: g.people.filter((e) => only.has(e.person.id)) }))
-      .filter((g) => g.people.length)
-  }, [people, unions, only])
+    const shown = (ids: string[]) => !only || ids.some((id) => only.has(id))
+    const events: { year: number | null; event: Event }[] = [
+      ...(show.stories ? stories : [])
+        .filter((s) => shown([s.personId, ...s.people]))
+        .map((story) => ({ year: story.year, event: { kind: 'story' as const, story } })),
+      ...(show.photos ? photos : [])
+        .filter((p) => shown([p.personId, ...p.people]))
+        .map((photo) => ({ year: photo.year, event: { kind: 'photo' as const, photo } })),
+    ]
+    const sections = withEvents(
+      only
+        ? all
+            .map((g) => ({ ...g, people: g.people.filter((e) => only.has(e.person.id)) }))
+            .filter((g) => g.people.length)
+        : all,
+      events,
+    )
+    return sections
+  }, [people, unions, stories, photos, only, show])
+  const nameOfPerson = useMemo(() => nameLookup(people, hu.tree.untitled), [people])
   // Parent link: select, then (after the render that opens the panel) scroll to the parent's row.
   const root = useRef<HTMLDivElement>(null)
   const [jump, setJump] = useState<{ id: string } | null>(null)
@@ -41,7 +66,23 @@ export function TimelineView({ people, unions, only, selectedId, onSelect }: Pro
   return (
     <div ref={root} className={cn('h-full overflow-y-auto', selectedId && 'pb-[52svh] md:pr-96 md:pb-0')}>
       <section aria-label={hu.timeline.title} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-        {groups.some((g) => g.people.some((e) => e.estimated)) && (
+        <div role="group" aria-label={hu.timeline.show} className="mb-6 flex flex-wrap items-center gap-2">
+          <span className="label-mono text-muted-foreground">{hu.timeline.show}</span>
+          {(['stories', 'photos'] as const).map((k) => (
+            <Button
+              key={k}
+              size="sm"
+              variant={show[k] ? 'default' : 'outline'}
+              className={cn(show[k] && 'border-primary')}
+              aria-pressed={show[k]}
+              onClick={() => setShow((s) => ({ ...s, [k]: !s[k] }))}
+            >
+              {k === 'stories' ? <BookOpen aria-hidden /> : <ImageIcon aria-hidden />}
+              {hu.timeline[k]}
+            </Button>
+          ))}
+        </div>
+        {groups.some((g) => g.rows.some((r) => r.kind === 'person' && r.entry.estimated)) && (
           <p className="text-muted-foreground mb-6 border border-dashed px-3 py-2 font-mono text-xs">
             ≈ {hu.timeline.estimated}: {hu.timeline.estimatedTitle}
           </p>
@@ -52,7 +93,18 @@ export function TimelineView({ people, unions, only, selectedId, onSelect }: Pro
               {g.decade === null ? hu.timeline.unknown : `${g.decade}–${g.decade + 9}`}
             </h2>
             <ol className="mt-2">
-              {g.people.map(({ person: p, estimated }) => {
+              {g.rows.map((row) => {
+                if (row.kind === 'event')
+                  return (
+                    <EventRow
+                      key={row.event.kind === 'story' ? `s-${row.event.story.id}` : `p-${row.event.photo.id}`}
+                      year={row.year}
+                      event={row.event}
+                      nameOf={nameOfPerson}
+                      onSelect={onSelect}
+                    />
+                  )
+                const { person: p, estimated } = row.entry
                 const parents = parentsWithName(p.id)
                 return (
                   <li
@@ -139,5 +191,47 @@ export function TimelineView({ people, unions, only, selectedId, onSelect }: Pro
         ))}
       </section>
     </div>
+  )
+}
+
+function EventRow({
+  year,
+  event,
+  nameOf,
+  onSelect,
+}: {
+  year: number
+  event: Event
+  nameOf: (id: string) => string
+  onSelect: (id: string) => void
+}) {
+  const ids =
+    event.kind === 'story'
+      ? [event.story.personId, ...event.story.people]
+      : [event.photo.personId, ...event.photo.people]
+  return (
+    <li className="grid grid-cols-[6.5rem_1fr] items-stretch gap-3 sm:grid-cols-[8rem_1fr]">
+      <span className="text-muted-foreground self-center text-right font-mono text-xs">{year}</span>
+      <div className="flex items-start gap-3 border-l py-2 pl-4">
+        {event.kind === 'story' ? (
+          <BookOpen aria-label={hu.timeline.story} className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+        ) : (
+          <img
+            src={photoUrl(event.photo.id, 'thumb')}
+            alt={event.photo.description || hu.timeline.photo}
+            loading="lazy"
+            className="rounded-ui size-16 shrink-0 object-cover"
+          />
+        )}
+        <span className="flex min-w-0 flex-col gap-1">
+          {event.kind === 'story' ? (
+            <span className="line-clamp-3 text-sm break-words whitespace-pre-wrap">{event.story.text}</span>
+          ) : (
+            event.photo.description && <span className="text-sm">{event.photo.description}</span>
+          )}
+          <PeopleLinks ids={ids} nameOf={nameOf} onSelect={onSelect} />
+        </span>
+      </div>
+    </li>
   )
 }

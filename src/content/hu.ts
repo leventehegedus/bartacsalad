@@ -49,6 +49,11 @@ export const hu = {
     born: 'Született:',
     died: 'Meghalt:',
     parent: 'Szülő',
+    show: 'Megjelenítés',
+    stories: 'Történetek',
+    photos: 'Képek',
+    story: 'Történet',
+    photo: 'Kép',
   },
   edit: {
     undo: 'Visszavonás',
@@ -107,6 +112,7 @@ export const hu = {
     people: 'Érintett családtagok',
     addPerson: 'Családtag hozzáadása',
     removePerson: 'Eltávolítás',
+    addPhotos: 'Képek a történethez',
   },
   panel: {
     save: 'Mentés',

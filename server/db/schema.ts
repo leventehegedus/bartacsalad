@@ -88,6 +88,8 @@ export const photo = pgTable(
     personId: text('person_id')
       .notNull()
       .references(() => person.id, { onDelete: 'cascade' }),
+    // Set when the photo was uploaded to a story; deleting the story deletes the photo.
+    storyId: text('story_id').references((): AnyPgColumn => story.id, { onDelete: 'cascade' }),
     blobPath: text('blob_path').notNull(),
     thumbPath: text('thumb_path').notNull(),
     width: integer('width').notNull(),
@@ -127,6 +129,20 @@ export const storyPerson = pgTable(
       .references(() => person.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.storyId, t.personId] }), index('story_person_person_idx').on(t.personId)],
+)
+
+// People shown in a photo; it appears in their gallery too.
+export const photoPerson = pgTable(
+  'photo_person',
+  {
+    photoId: text('photo_id')
+      .notNull()
+      .references(() => photo.id, { onDelete: 'cascade' }),
+    personId: text('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.photoId, t.personId] }), index('photo_person_person_idx').on(t.personId)],
 )
 
 export const loginAttempt = pgTable(

@@ -22,7 +22,7 @@ import type {
 import { schema, type Db } from './db/client.js'
 import { AppError } from './errors.js'
 
-const { person, field, union, unionPartner, unionChild, photo, story, storyPerson, loginAttempt } = schema
+const { person, field, union, unionPartner, unionChild, photo, photoPerson, story, storyPerson, loginAttempt } = schema
 const newId = () => crypto.randomUUID()
 
 const personCols = {
@@ -48,8 +48,16 @@ const photoCols = {
   year: photo.year,
   description: photo.description,
   position: photo.position,
+  storyId: photo.storyId,
 }
 const storyCols = { id: story.id, personId: story.personId, year: story.year, text: story.text }
+
+/** Tag rows grouped by what they tag: key -> person ids. */
+function groupTags<T>(rows: T[], key: (r: T) => string, person: (r: T) => string) {
+  const m = new Map<string, string[]>()
+  for (const r of rows) m.set(key(r), [...(m.get(key(r)) ?? []), person(r)])
+  return m
+}
 
 // ---------- reads ----------
 
@@ -67,11 +75,12 @@ export async function loadUnionLinks(db: Db): Promise<UnionLinks[]> {
 }
 
 export async function getTree(db: Db): Promise<Tree> {
-  const [people, fields, unions, photos, storyRows, tags, links] = await Promise.all([
+  const [people, fields, unions, photoRows, photoTags, storyRows, storyTags, links] = await Promise.all([
     db.select(personCols).from(person).orderBy(asc(person.createdAt), asc(person.id)),
     db.select().from(field).orderBy(asc(field.position)),
     db.select().from(union).orderBy(asc(union.id)),
     db.select(photoCols).from(photo).orderBy(asc(photo.position), asc(photo.createdAt)),
+    db.select().from(photoPerson),
     // Chronological; stories without a year come last.
     db
       .select(storyCols)
@@ -81,10 +90,10 @@ export async function getTree(db: Db): Promise<Tree> {
     loadUnionLinks(db),
   ])
   const byId = new Map(links.map((l) => [l.id, l]))
-  const stories = storyRows.map((s) => ({
-    ...s,
-    people: tags.filter((t) => t.storyId === s.id).map((t) => t.personId),
-  }))
+  const byStory = groupTags(storyTags, (t) => t.storyId, (t) => t.personId)
+  const byPhoto = groupTags(photoTags, (t) => t.photoId, (t) => t.personId)
+  const stories = storyRows.map((s) => ({ ...s, people: byStory.get(s.id) ?? [] }))
+  const photos = photoRows.map((p) => ({ ...p, people: byPhoto.get(p.id) ?? [] }))
   return {
     people,
     fields,
@@ -389,6 +398,10 @@ export async function addPhoto(
   input: z.infer<typeof photoRegisterInput>,
 ): Promise<Photo> {
   await requirePeople(db, [personId])
+  if (input.storyId) {
+    const [st] = await db.select({ personId: story.personId }).from(story).where(eq(story.id, input.storyId))
+    if (st?.personId !== personId) throw new AppError(400, 'invalid', 'story must belong to the person')
+  }
   const [{ next } = { next: 0 }] = await db
     .select({ next: sql<number>`coalesce(max(${photo.position}), -1) + 1` })
     .from(photo)
@@ -397,7 +410,7 @@ export async function addPhoto(
     .insert(photo)
     .values({ ...input, id: newId(), personId, position: next })
     .returning(photoCols)
-  return row!
+  return { ...row!, people: [] }
 }
 
 export async function updatePhoto(
@@ -405,14 +418,20 @@ export async function updatePhoto(
   id: string,
   patch: z.infer<typeof photoPatchInput>,
 ): Promise<Photo> {
-  if (!Object.keys(patch).length) {
-    const [row] = await db.select(photoCols).from(photo).where(eq(photo.id, id))
+  const { people, ...values } = patch
+  return db.transaction(async (tx) => {
+    const [row] = Object.keys(values).length
+      ? await tx.update(photo).set(values).where(eq(photo.id, id)).returning(photoCols)
+      : await tx.select(photoCols).from(photo).where(eq(photo.id, id))
     if (!row) throw new AppError(404, 'not_found')
-    return row
-  }
-  const [row] = await db.update(photo).set(patch).where(eq(photo.id, id)).returning(photoCols)
-  if (!row) throw new AppError(404, 'not_found')
-  return row
+    const tagged = people
+      ? await replaceTags(tx, row.personId, people, {
+          clear: () => tx.delete(photoPerson).where(eq(photoPerson.photoId, id)),
+          add: (ids) => tx.insert(photoPerson).values(ids.map((personId) => ({ photoId: id, personId }))),
+        })
+      : (await tx.select().from(photoPerson).where(eq(photoPerson.photoId, id))).map((t) => t.personId)
+    return { ...row, people: tagged }
+  })
 }
 
 export async function getPhotoRow(db: Db, id: string) {
@@ -433,14 +452,25 @@ export async function deletePhoto(db: Db, id: string): Promise<string[]> {
 
 // ---------- stories ----------
 
-/** Replaces the people tagged in a story; the owner and duplicates are dropped. */
-async function setStoryPeople(db: Db, storyId: string, ownerId: string, ids: string[]): Promise<string[]> {
+/** Replaces the people tagged on a story or photo; the owner and duplicates are dropped. */
+async function replaceTags(
+  db: Db,
+  ownerId: string,
+  ids: string[],
+  to: { clear: () => Promise<unknown>; add: (people: string[]) => Promise<unknown> },
+): Promise<string[]> {
   const people = [...new Set(ids)].filter((id) => id !== ownerId)
   await requirePeople(db, people)
-  await db.delete(storyPerson).where(eq(storyPerson.storyId, storyId))
-  if (people.length) await db.insert(storyPerson).values(people.map((personId) => ({ storyId, personId })))
+  await to.clear()
+  if (people.length) await to.add(people)
   return people
 }
+
+const setStoryPeople = (db: Db, storyId: string, ownerId: string, ids: string[]) =>
+  replaceTags(db, ownerId, ids, {
+    clear: () => db.delete(storyPerson).where(eq(storyPerson.storyId, storyId)),
+    add: (people) => db.insert(storyPerson).values(people.map((personId) => ({ storyId, personId }))),
+  })
 
 export async function addStory(db: Db, personId: string, input: z.infer<typeof storyInput>): Promise<Story> {
   const { people, ...values } = input
@@ -474,9 +504,14 @@ export async function updateStory(
   })
 }
 
-export async function deleteStory(db: Db, id: string) {
-  const [row] = await db.delete(story).where(eq(story.id, id)).returning({ id: story.id })
-  if (!row) throw new AppError(404, 'not_found')
+/** Deletes the story and its photos (the database cascades). Returns the photos' blob paths to delete. */
+export async function deleteStory(db: Db, id: string): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const photos = await tx.select().from(photo).where(eq(photo.storyId, id))
+    const [row] = await tx.delete(story).where(eq(story.id, id)).returning({ id: story.id })
+    if (!row) throw new AppError(404, 'not_found')
+    return photos.flatMap((p) => [p.blobPath, p.thumbPath])
+  })
 }
 
 // ---------- login rate limit ----------

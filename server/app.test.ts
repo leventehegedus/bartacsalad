@@ -400,6 +400,36 @@ describe('photos', () => {
     const tree = await json<Tree>(await call('GET', '/tree'))
     expect(tree.people.find((p) => p.id === me)?.profilePhotoId).toBeNull()
   })
+  it('tags people on a photo; it shows in the tree with the tags', async () => {
+    const { call, me, reg } = await setup()
+    const sis = (await json<Person>(await call('POST', '/people', { name: 'Nővér' }))).id
+    const ph = await json<Ph>(await call('POST', `/people/${me}/photos`, reg))
+    expect((await call('PATCH', `/photos/${ph.id}`, { people: ['nobody'] })).status).toBe(404)
+    const tagged = await json<Ph & { people: string[] }>(
+      await call('PATCH', `/photos/${ph.id}`, { people: [sis, me, sis] }),
+    )
+    expect(tagged.people).toEqual([sis])
+    expect((await json<Ph & { people: string[] }>(await call('PATCH', `/photos/${ph.id}`, { year: 2000 }))).people).toEqual([sis])
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.photos).toMatchObject([{ id: ph.id, people: [sis], storyId: null }])
+  })
+  it('attaches photos to a story of the same person; deleting the story deletes them', async () => {
+    const { call, me, reg, deleted } = await setup()
+    const other = (await json<Person>(await call('POST', '/people', { name: 'Más' }))).id
+    const st = await json<{ id: string }>(await call('POST', `/people/${other}/stories`, { text: 'Másé' }))
+    expect((await call('POST', `/people/${me}/photos`, { ...reg, storyId: st.id })).status).toBe(400)
+    const mine = await json<{ id: string }>(await call('POST', `/people/${me}/stories`, { text: 'Enyém' }))
+    const ph = await json<Ph & { storyId: string }>(
+      await call('POST', `/people/${me}/photos`, { ...reg, storyId: mine.id }),
+    )
+    expect(ph.storyId).toBe(mine.id)
+    expect((await call('PATCH', `/people/${me}`, { profilePhotoId: ph.id, version: 1 })).status).toBe(200)
+    expect((await call('DELETE', `/stories/${mine.id}`)).status).toBe(200)
+    expect(deleted).toEqual([[reg.blobPath, reg.thumbPath]])
+    const tree = await json<Tree>(await call('GET', '/tree'))
+    expect(tree.photos).toEqual([])
+    expect(tree.people.find((p) => p.id === me)?.profilePhotoId).toBeNull()
+  })
   it('only issues upload tokens for paths of existing people', async () => {
     const { call, me } = await setup()
     const ev = (pathname: string) => ({

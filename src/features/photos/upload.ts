@@ -69,7 +69,13 @@ async function putBlob(pathname: string, blob: Blob, onProgress: Progress): Prom
 }
 
 /** Processes, uploads both sizes directly to Blob, then registers the photo with the API (which checks both blobs exist). */
-export async function uploadPhoto(personId: string, file: File, onProgress: Progress) {
+export async function uploadPhoto(
+  personId: string,
+  file: File,
+  onProgress: Progress,
+  /** Attach to a story, and start from its year. */
+  extra: { storyId?: string; year?: number | null } = {},
+) {
   const { full, thumb } = await processImage(file)
   const base = `people/${personId}/${crypto.randomUUID()}`
   const thumbPath = await putBlob(`${base}-thumb.jpg`, thumb.blob, (f) => onProgress(f * 0.15))
@@ -79,6 +85,7 @@ export async function uploadPhoto(personId: string, file: File, onProgress: Prog
     thumbPath,
     width: full.width,
     height: full.height,
+    ...extra,
   })
   onProgress(1)
   return photo

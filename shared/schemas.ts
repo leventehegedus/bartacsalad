@@ -85,6 +85,8 @@ export const photoRegisterInput = z.object({
   height: z.int().positive().max(20_000),
   year: z.int().min(1800).max(new Date().getFullYear()).nullable().default(null),
   description: str(2_000).default(''),
+  /** The story the photo belongs to; it must be a story of the same person. */
+  storyId: z.string().max(100).nullable().default(null),
 })
 /** Only the token-generation event is accepted; upload-completed callbacks are not used. */
 export const uploadTokenInput = z.object({
@@ -101,6 +103,8 @@ export const photoPatchInput = z.object({
   year: z.int().min(1800).max(new Date().getFullYear()).nullable().optional(),
   description: str(2_000).optional(),
   position: z.int().min(0).optional(),
+  /** Other people in the photo (the owner is ignored here). */
+  people: z.array(str(100)).max(50).optional(),
 })
 
 const yearInput = z.int().min(1800).max(new Date().getFullYear()).nullable()
@@ -155,6 +159,8 @@ export const photoSchema = z.object({
   year: z.int().nullable(),
   description: z.string(),
   position: z.int(),
+  storyId: z.string().nullable(),
+  people: z.array(z.string()),
 })
 export const storySchema = z.object({
   id: z.string(),

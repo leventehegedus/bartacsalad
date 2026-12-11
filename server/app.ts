@@ -266,7 +266,8 @@ export function createApp({ db, config, blob = vercelBlob, mail }: AppDeps) {
     c.json(await repo.updateStory(db, c.req.param('id'), await body(c, storyPatchInput))),
   )
   app.delete('/stories/:id', async (c) => {
-    await repo.deleteStory(db, c.req.param('id'))
+    const paths = await repo.deleteStory(db, c.req.param('id'))
+    await blob.del(paths).catch((e) => console.error('blob cleanup failed', e))
     return c.json({ ok: true })
   })
 

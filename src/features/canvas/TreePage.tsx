@@ -181,6 +181,8 @@ function TreeView() {
               <TimelineView
                 people={tree.data.people}
                 unions={tree.data.unions}
+                stories={tree.data.stories}
+                photos={tree.data.photos}
                 only={line}
                 selectedId={selectedId}
                 onSelect={setSelectedId}

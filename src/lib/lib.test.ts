@@ -272,7 +272,7 @@ describe('photo helpers', () => {
   })
 })
 
-import { estimateBirthYears, timelineGroups } from './timeline.js'
+import { estimateBirthYears, timelineGroups, withEvents } from './timeline.js'
 
 describe('timelineGroups', () => {
   const p = (name: string, birthDate: string, deathDate = '') => ({ id: name, name, birthDate, deathDate })
@@ -315,8 +315,28 @@ describe('timelineGroups', () => {
     expect(est.get('halott')).toBe(1880)
     expect(est.has('apa')).toBe(false)
     const groups = timelineGroups(people, unions)
-    expect(groups.find((g) => g.decade === 1920)?.people).toEqual([{ person: people[2], estimated: true }])
-    expect(groups.at(-1)).toEqual({ decade: null, people: [{ person: people[5], estimated: false }] })
+    expect(groups.find((g) => g.decade === 1920)?.people).toEqual([{ person: people[2], estimated: true, year: 1929 }])
+    expect(groups.at(-1)).toEqual({ decade: null, people: [{ person: people[5], estimated: false, year: null }] })
+  })
+})
+
+describe('withEvents', () => {
+  const p = (name: string, birthDate: string) => ({ id: name, name, birthDate, deathDate: '' })
+  it('merges dated events into decades by year, after people born the same year', () => {
+    const groups = timelineGroups([p('Béla', '1943'), p('Dóra', '1968'), p('Anna', '')], [])
+    const rows = withEvents(groups, [
+      { year: 1968, event: 'esküvő' },
+      { year: 1950, event: 'költözés' },
+      { year: 1941, event: 'háború' },
+      { year: null, event: 'év nélkül' },
+    ])
+    const label = (r: (typeof rows)[number]['rows'][number]) => (r.kind === 'event' ? r.event : r.entry.person.name)
+    expect(rows.map((s) => [s.decade, s.rows.map(label)])).toEqual([
+      [1940, ['háború', 'Béla']],
+      [1950, ['költözés']],
+      [1960, ['Dóra', 'esküvő']],
+      [null, ['Anna']],
+    ])
   })
 })
 
@@ -400,5 +420,20 @@ describe('lasso', () => {
     ]
     expect(lassoPick(cards, L, 20, 20)).toEqual(['in', 'foot'])
     expect(lassoPick(cards, L.slice(0, 2), 20, 20)).toEqual([])
+  })
+})
+
+import { nameLookup } from './people.js'
+
+describe('nameLookup', () => {
+  it('names unnamed and unknown people', () => {
+    const nameOf = nameLookup(
+      [
+        { id: 'a', name: 'Anna', birthDate: '' },
+        { id: 'b', name: '', birthDate: '1950' },
+      ],
+      'Névtelen',
+    )
+    expect([nameOf('a'), nameOf('b'), nameOf('x')]).toEqual(['Anna', 'Névtelen (1950)', 'Névtelen'])
   })
 })
