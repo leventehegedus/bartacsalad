@@ -108,7 +108,18 @@ function StoryForm({
   )
 }
 
-/** The full story: title, date, description, people and photos. */
+/** Hero layout by photo count: one wide, or a large photo with one or two beside it. */
+const HERO = [
+  '',
+  'grid-cols-1',
+  'grid-cols-[2fr_1fr]',
+  'grid-cols-[2fr_1fr] grid-rows-2 [&>li:first-child]:row-span-2',
+]
+
+/**
+ * The full story laid out like an editorial page: date on top, up to three photos,
+ * a large title, the text, the people, then every photo in a grid.
+ */
 export function StoryView({
   story,
   ctx,
@@ -118,43 +129,61 @@ export function StoryView({
 }) {
   const [open, setOpen] = useState<number | null>(null)
   const photos = sortPhotos(ctx.photos.filter((ph) => ph.storyId === story.id))
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-lg leading-tight font-medium break-words">{story.title}</h3>
-      <span className="text-muted-foreground font-mono text-xs">
-        {formatStoryDate(story) || hu.stories.unknownYear}
-      </span>
-      {story.text && <p className="text-sm break-words whitespace-pre-wrap">{story.text}</p>}
-      <PeopleLinks
-        ids={[story.personId, ...story.people]}
-        currentId={ctx.personId}
-        people={ctx.people}
-        nameOf={ctx.nameOf}
-        onSelect={ctx.onSelect}
+  const hero = photos.slice(0, 3)
+  const date = formatStoryDate(story)
+  const photoButton = (ph: Photo, i: number, size: 'thumb' | 'full', img: string) => (
+    <button
+      type="button"
+      onClick={() => setOpen(i)}
+      aria-label={`${hu.photos.open}: ${ph.description || date}`}
+      className="block size-full overflow-hidden"
+    >
+      <img
+        src={photoUrl(ph.id, size)}
+        alt={ph.description}
+        loading="lazy"
+        className={`w-full object-cover transition-transform duration-300 hover:scale-[1.02] ${img}`}
       />
-      {photos.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1">
-          {photos.map((ph, i) => (
-            <li key={ph.id}>
-              <button
-                type="button"
-                onClick={() => setOpen(i)}
-                aria-label={`${hu.photos.open}: ${ph.description || formatStoryDate(story)}`}
-                className="rounded-ui block w-full overflow-hidden"
-              >
-                <img
-                  src={photoUrl(ph.id, 'thumb')}
-                  alt={ph.description}
-                  loading="lazy"
-                  className="aspect-square w-full object-cover"
-                />
-              </button>
+    </button>
+  )
+  return (
+    <article className="flex flex-col gap-6">
+      <span className="label-mono text-muted-foreground border-b pb-3">{date || hu.stories.unknownYear}</span>
+      {hero.length > 0 && (
+        <ul className={`grid h-[min(50svh,28rem)] gap-2 ${HERO[hero.length]}`}>
+          {hero.map((ph, i) => (
+            <li key={ph.id} className="min-h-0">
+              {photoButton(ph, i, 'full', 'h-full')}
             </li>
           ))}
         </ul>
       )}
+      <h3 className="text-4xl leading-[1.05] font-medium tracking-tight break-words sm:text-6xl">
+        {story.title}
+      </h3>
+      {story.text && (
+        <p className="max-w-prose text-sm leading-relaxed break-words whitespace-pre-wrap hyphens-auto sm:text-justify">
+          {story.text}
+        </p>
+      )}
+      <div className="border-y py-3">
+        <PeopleLinks
+          ids={[story.personId, ...story.people]}
+          currentId={ctx.personId}
+          people={ctx.people}
+          nameOf={ctx.nameOf}
+          onSelect={ctx.onSelect}
+        />
+      </div>
+      {photos.length > 0 && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2">
+          {photos.map((ph, i) => (
+            <li key={ph.id}>{photoButton(ph, i, 'thumb', 'aspect-square')}</li>
+          ))}
+        </ul>
+      )}
       <Viewer photos={photos} index={open} onIndex={setOpen} ctx={{ ...ctx, stories: [story] }} />
-    </div>
+    </article>
   )
 }
 

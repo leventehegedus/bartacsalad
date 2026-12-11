@@ -33,7 +33,8 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await dialog
     .locator('input[type=file]')
     .setInputFiles({ name: 'k.png', mimeType: 'image/png', buffer: png })
-  await expect(dialog.getByRole('button', { name: /^Kép megnyitása/ })).toBeVisible()
+  // the photo shows on top of the story and again in the grid at the bottom
+  await expect(dialog.getByRole('button', { name: /^Kép megnyitása/ })).toHaveCount(2)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 
@@ -42,7 +43,7 @@ test('story with photo, people tagged on the photo, stories and photos on the ti
   await expect(panel.getByText('Még nincs kép')).toBeVisible()
   await panel.getByRole('tab', { name: 'Történetek' }).click()
   await panel.getByRole('button', { name: 'Közös kirándulás' }).click()
-  await dialog.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).click()
+  await dialog.getByRole('button', { name: 'Kép megnyitása: 1975.06.12' }).first().click()
   for (const [q, name] of [
     ['minta gyula', /Minta Gyula/],
     ['minta éva', /Minta Éva/],
