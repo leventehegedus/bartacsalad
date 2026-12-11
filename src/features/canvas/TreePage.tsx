@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { treeSchema } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import { hu } from '@/content/hu'
+import { cn } from '@/lib/utils'
 import { EditProvider, SaveStatus, useEdit } from '@/features/edit/EditProvider'
 import { ExportMenu } from '@/features/export/ExportMenu'
 import { useLogout, useRole } from '@/features/auth/useSession'
@@ -53,7 +54,8 @@ function TreeView() {
 
   return (
     <div className="flex h-svh flex-col">
-      <header className="dark bg-background text-foreground flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
+      {/* every header control is h-8, the height of the search input */}
+      <header className="dark bg-background [&_button[data-size]]:h-8 text-foreground flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
         <h1 className="mr-2 text-lg tracking-[-0.03em] uppercase">
           {hu.appNameLead} <span className="accent-word">{hu.appNameAccent}</span>
         </h1>
@@ -70,7 +72,11 @@ function TreeView() {
                 variant={view === v ? 'default' : 'outline'}
                 size="sm"
                 // one segmented control: only the outer corners are rounded
-                className={v === 'tree' ? 'rounded-r-none' : 'rounded-l-none border-l-0'}
+                // a filled border keeps the active segment as tall as its outlined neighbour
+                className={cn(
+                  v === 'tree' ? 'rounded-r-none' : 'rounded-l-none border-l-0',
+                  view === v && 'border-primary',
+                )}
                 aria-pressed={view === v}
                 aria-label={label}
                 title={label}
