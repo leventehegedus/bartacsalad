@@ -126,3 +126,12 @@ export function withEvents<T, E>(
     }))
     .toSorted((a, b) => (a.decade ?? Infinity) - (b.decade ?? Infinity))
 }
+
+/** Newest first: decades and their rows reversed; the unknown-date section stays last. */
+export function newestFirst<S extends { decade: number | null; rows: unknown[] }>(sections: S[]): S[] {
+  const known = sections.filter((s) => s.decade !== null)
+  return [
+    ...known.toReversed().map((s) => ({ ...s, rows: s.rows.toReversed() })),
+    ...sections.filter((s) => s.decade === null),
+  ]
+}

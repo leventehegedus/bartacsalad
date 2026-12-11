@@ -105,7 +105,7 @@ describe('parseFamilyFile', () => {
 
 import { buildFlow, dragFlow } from './flow.js'
 import { kinSet } from './graph.js'
-import { lifeText, noteLinks, searchPeople } from './people.js'
+import { byName, lifeText, noteLinks, searchPeople } from './people.js'
 
 describe('kinSet', () => {
   it('keeps lineage and partners, drops siblings', () => {
@@ -242,7 +242,7 @@ describe('relativePosition', () => {
   })
 })
 
-import { fitWithin, galleryPhotos, isAcceptedFile, parseYear, sortPhotos } from './photos.js'
+import { fitWithin, galleryPhotos, isAcceptedFile, parseYear, photoDate, sortPhotos } from './photos.js'
 
 describe('photo helpers', () => {
   it('fits within the longest side without upscaling', () => {
@@ -273,7 +273,7 @@ describe('photo helpers', () => {
   })
 })
 
-import { estimateBirthYears, timelineGroups, withEvents } from './timeline.js'
+import { estimateBirthYears, newestFirst, timelineGroups, withEvents } from './timeline.js'
 
 describe('timelineGroups', () => {
   const p = (name: string, birthDate: string, deathDate = '') => ({ id: name, name, birthDate, deathDate })
@@ -545,5 +545,33 @@ describe('theme', () => {
   it('toggles', () => {
     expect(otherTheme('dark')).toBe('light')
     expect(otherTheme('light')).toBe('dark')
+  })
+})
+
+describe('byName and photoDate', () => {
+  it('orders ids by name in Hungarian order', () => {
+    const names: Record<string, string> = { a: 'Zoltán', b: 'Ágnes', c: 'Csaba', d: 'Cecília' }
+    expect(byName(['a', 'b', 'c', 'd'], (id) => names[id]!)).toEqual(['b', 'd', 'c', 'a'])
+  })
+  it("uses the story's date for story photos", () => {
+    const st = { id: 's', personId: 'p', title: 't', year: 1975, month: 6, day: 12, text: '', people: [] }
+    expect(photoDate({ year: 1970, storyId: 's' }, [st])).toBe('1975.06.12')
+    expect(photoDate({ year: 1970, storyId: null }, [st])).toBe('1970')
+    expect(photoDate({ year: null, storyId: null })).toBe('')
+  })
+})
+
+describe('newestFirst', () => {
+  it('reverses decades and rows, keeps the unknown section last', () => {
+    const sections = [
+      { decade: 1950, rows: [1, 2] },
+      { decade: 1960, rows: [3] },
+      { decade: null, rows: [4, 5] },
+    ]
+    expect(newestFirst(sections)).toEqual([
+      { decade: 1960, rows: [3] },
+      { decade: 1950, rows: [2, 1] },
+      { decade: null, rows: [4, 5] },
+    ])
   })
 })

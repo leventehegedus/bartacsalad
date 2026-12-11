@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { Person } from '@shared/schemas'
 import { hu } from '@/content/hu'
+import { byName } from '@/lib/people'
 import { SearchBox } from './SearchBox'
 
 /** Chips for the chosen people plus a search box to add more. */
@@ -55,7 +57,13 @@ export function PeoplePicker({
   )
 }
 
-/** "Érintett családtagok: A, B": names link to their profiles (birth date on hover), the open profile's person is highlighted. */
+/** Names shown before "és x további". */
+const SHORT = 3
+
+/**
+ * "Érintett családtagok: A, B": names in ABC order link to their profiles (birth date on hover),
+ * the open profile's person is highlighted. Past three names the rest folds into "és x további".
+ */
 export function PeopleLinks({
   ids,
   currentId,
@@ -71,10 +79,13 @@ export function PeopleLinks({
   onSelect: (id: string) => void
   label?: string
 }) {
+  const [all, setAll] = useState(false)
+  const sorted = byName(ids, nameOf)
+  const hidden = all || sorted.length <= SHORT ? 0 : sorted.length - SHORT
   return (
     <p className="text-muted-foreground flex flex-wrap gap-x-2 text-sm">
       {label}:
-      {ids.map((pid) =>
+      {sorted.slice(0, sorted.length - hidden).map((pid) =>
         pid === currentId ? (
           <span key={pid} title={birthHint(people, pid)} className="text-foreground font-medium">
             {nameOf(pid)}
@@ -90,6 +101,11 @@ export function PeopleLinks({
             {nameOf(pid)}
           </button>
         ),
+      )}
+      {hidden > 0 && (
+        <button type="button" className="relative z-10 hover:underline" onClick={() => setAll(true)}>
+          {hu.stories.more(hidden)}
+        </button>
       )}
     </p>
   )

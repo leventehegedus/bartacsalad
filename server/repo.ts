@@ -428,9 +428,14 @@ export async function addPhoto(
   input: z.infer<typeof photoRegisterInput>,
 ): Promise<Photo> {
   await requirePeople(db, [personId])
+  let year = input.year
   if (input.storyId) {
-    const [st] = await db.select({ personId: story.personId }).from(story).where(eq(story.id, input.storyId))
+    const [st] = await db
+      .select({ personId: story.personId, year: story.year })
+      .from(story)
+      .where(eq(story.id, input.storyId))
     if (st?.personId !== personId) throw new AppError(400, 'invalid', 'story must belong to the person')
+    year = st.year // a story's photo takes the story's date
   }
   const [{ next } = { next: 0 }] = await db
     .select({ next: sql<number>`coalesce(max(${photo.position}), -1) + 1` })
@@ -438,7 +443,7 @@ export async function addPhoto(
     .where(eq(photo.personId, personId))
   const [row] = await db
     .insert(photo)
-    .values({ ...input, id: newId(), personId, position: next })
+    .values({ ...input, year, id: newId(), personId, position: next })
     .returning(photoCols)
   return { ...row!, people: [] }
 }
@@ -450,6 +455,11 @@ export async function updatePhoto(
 ): Promise<Photo> {
   const { people, ...values } = patch
   return db.transaction(async (tx) => {
+    // A story's photo keeps the story's year; only free photos take a new one.
+    if (values.year !== undefined) {
+      const [cur] = await tx.select({ storyId: photo.storyId }).from(photo).where(eq(photo.id, id))
+      if (cur?.storyId) delete values.year
+    }
     const [row] = Object.keys(values).length
       ? await tx.update(photo).set(values).where(eq(photo.id, id)).returning(photoCols)
       : await tx.select(photoCols).from(photo).where(eq(photo.id, id))
@@ -530,6 +540,7 @@ export async function updateStory(
       .where(eq(story.id, id))
       .returning(storyCols)
     if (!row) throw new AppError(404, 'not_found')
+    if (values.year !== undefined) await tx.update(photo).set({ year: row.year }).where(eq(photo.storyId, id))
     const tagged = people
       ? await setStoryPeople(tx, id, row.personId, people)
       : (await tx.select().from(storyPerson).where(eq(storyPerson.storyId, id))).map((t) => t.personId)

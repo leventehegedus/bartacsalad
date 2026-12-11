@@ -43,6 +43,13 @@
       "when": 1797011490573,
       "tag": "0005_overconfident_ken_ellis",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797024822530,
+      "tag": "0006_photo_story_year",
+      "breakpoints": true
     }
   ]
 }

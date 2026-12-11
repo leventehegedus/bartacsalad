@@ -138,7 +138,7 @@ export function StoryView({
               <button
                 type="button"
                 onClick={() => setOpen(i)}
-                aria-label={`${hu.photos.open}: ${ph.description || ph.year || ''}`}
+                aria-label={`${hu.photos.open}: ${ph.description || formatStoryDate(story)}`}
                 className="rounded-ui block w-full overflow-hidden"
               >
                 <img
@@ -152,7 +152,7 @@ export function StoryView({
           ))}
         </ul>
       )}
-      <Viewer photos={photos} index={open} onIndex={setOpen} ctx={ctx} />
+      <Viewer photos={photos} index={open} onIndex={setOpen} ctx={{ ...ctx, stories: [story] }} />
     </div>
   )
 }

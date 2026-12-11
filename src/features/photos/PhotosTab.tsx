@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { z } from 'zod'
-import type { Person, Photo } from '@shared/schemas'
+import type { Person, Photo, Story } from '@shared/schemas'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { hu } from '@/content/hu'
 import { api } from '@/lib/api'
-import { ACCEPTED_TYPES, parseYear, photoUrl, sortPhotos } from '@/lib/photos'
+import { ACCEPTED_TYPES, parseYear, photoDate, photoUrl, sortPhotos } from '@/lib/photos'
 import { useEdit } from '../edit/EditProvider'
 import { treeKey } from '../edit/ops'
 import { PeopleLinks, PeoplePicker } from '../search/PeoplePicker'
@@ -31,6 +31,8 @@ export type PeopleCtx = {
   people: Person[]
   nameOf: (id: string) => string
   onSelect: (id: string) => void
+  /** Lets a story's photo show the story's date. */
+  stories?: Story[]
 }
 
 export function Uploader({
@@ -122,105 +124,47 @@ export function Uploader({
 
 const photoOut = z.unknown()
 
-function PhotoCard({
-  photo,
-  person,
-  ctx,
-  onOpen,
-}: {
-  photo: Photo
-  person: Person
-  ctx: PeopleCtx
-  onOpen: () => void
-}) {
-  const { run, ops, canEdit } = useEdit()
+/** Editor controls for one photo in the viewer: year, description, profile photo, delete. */
+function PhotoEdit({ photo, person, onDeleted }: { photo: Photo; person: Person; onDeleted: () => void }) {
+  const { run, ops } = useEdit()
   const qc = useQueryClient()
   const [year, setYear] = useState(photo.year?.toString() ?? '')
   const [desc, setDesc] = useState(photo.description)
-  const [tagged, setTagged] = useState(photo.people)
   const [confirming, setConfirming] = useState(false)
-  const parsedYear = parseYear(year)
-  const dirty =
-    parsedYear !== photo.year || desc !== photo.description || tagged.join() !== photo.people.join()
+  // A story's photo takes the story's date, so only free photos have an editable year.
+  const parsedYear = photo.storyId ? photo.year : parseYear(year)
+  const dirty = parsedYear !== photo.year || desc !== photo.description
   const isProfile = person.profilePhotoId === photo.id
   const isOwner = photo.personId === person.id
-  if (!canEdit)
-    return (
-      <li className="rounded-ui flex flex-col gap-1 border p-2">
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`${hu.photos.open}: ${photo.description || photo.year || ''}`}
-          className="overflow-hidden"
-        >
-          <img
-            src={photoUrl(photo.id, 'thumb')}
-            alt={photo.description}
-            loading="lazy"
-            className="aspect-[4/3] w-full object-cover"
-          />
-        </button>
-        <span className="text-sm font-medium">{photo.year ?? hu.photos.unknownYear}</span>
-        {photo.description && <span className="text-sm">{photo.description}</span>}
-        {photo.people.length > 0 && (
-          <PeopleLinks
-            ids={photo.people}
-            label={hu.photos.people}
-            currentId={person.id}
-            people={ctx.people}
-            nameOf={ctx.nameOf}
-            onSelect={ctx.onSelect}
-          />
-        )}
-      </li>
-    )
   const save = () =>
     void run(async () => {
       await api('PATCH', `/photos/${photo.id}`, photoOut, {
-        year: parsedYear,
+        ...(photo.storyId ? {} : { year: parsedYear }),
         description: desc,
-        people: tagged,
       })
       await qc.invalidateQueries({ queryKey: treeKey })
     })
   return (
-    <li className="rounded-ui flex flex-col gap-2 border p-2">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`${hu.photos.open}: ${photo.description || photo.year || ''}`}
-        className="overflow-hidden"
-      >
-        <img
-          src={photoUrl(photo.id, 'thumb')}
-          alt={photo.description}
-          loading="lazy"
-          className="aspect-[4/3] w-full object-cover"
-        />
-      </button>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`py-${photo.id}`}>{hu.photos.year}</Label>
-        <Input
-          id={`py-${photo.id}`}
-          inputMode="numeric"
-          value={year}
-          placeholder={hu.photos.unknownYear}
-          onChange={(e) => setYear(e.target.value)}
-          aria-invalid={parsedYear === undefined}
-        />
-        {parsedYear === undefined && <p className="text-destructive text-xs">{hu.photos.yearInvalid}</p>}
-      </div>
+    <div className="flex flex-col gap-2">
+      {!photo.storyId && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`py-${photo.id}`}>{hu.photos.year}</Label>
+          <Input
+            id={`py-${photo.id}`}
+            className="w-40"
+            inputMode="numeric"
+            value={year}
+            placeholder={hu.photos.unknownYear}
+            onChange={(e) => setYear(e.target.value)}
+            aria-invalid={parsedYear === undefined}
+          />
+          {parsedYear === undefined && <p className="text-destructive text-xs">{hu.photos.yearInvalid}</p>}
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor={`pd-${photo.id}`}>{hu.photos.description}</Label>
         <Input id={`pd-${photo.id}`} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </div>
-      <PeoplePicker
-        label={hu.photos.people}
-        people={ctx.people}
-        value={tagged}
-        onChange={setTagged}
-        nameOf={ctx.nameOf}
-      />
       <div className="flex flex-wrap gap-1">
         <Button type="button" size="sm" disabled={!dirty || parsedYear === undefined} onClick={save}>
           {hu.panel.save}
@@ -255,6 +199,7 @@ function PhotoCard({
               variant="destructive"
               onClick={() => {
                 setConfirming(false)
+                onDeleted()
                 void run(async () => {
                   await api('DELETE', `/photos/${photo.id}`, photoOut)
                   await qc.invalidateQueries({ queryKey: treeKey })
@@ -266,7 +211,7 @@ function PhotoCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </li>
+    </div>
   )
 }
 
@@ -308,12 +253,16 @@ export function Viewer({
   index,
   onIndex,
   ctx,
+  person,
 }: {
   photos: Photo[]
   index: number | null
   onIndex: (i: number | null) => void
   ctx: PeopleCtx
+  /** Whose gallery this is: editors then edit the photo here. */
+  person?: Person
 }) {
+  const { canEdit } = useEdit()
   const photo = index === null ? undefined : photos[index]
   useEffect(() => {
     if (index === null) return
@@ -327,19 +276,34 @@ export function Viewer({
   }, [index, photos.length, onIndex])
   return (
     <Dialog open={!!photo} onOpenChange={(o) => !o && onIndex(null)}>
-      <DialogContent className="max-w-[min(96vw,1200px)] sm:max-w-[min(96vw,1200px)]">
+      {/* Fixed size, so stepping through photos of different shapes does not resize the dialog. */}
+      <DialogContent className="flex h-[92svh] max-w-[min(96vw,1200px)] flex-col sm:max-w-[min(96vw,1200px)]">
         {photo && index !== null && (
           <>
             <DialogHeader>
-              <DialogTitle>{photo.year ?? hu.photos.unknownYear}</DialogTitle>
-              <DialogDescription>{photo.description}</DialogDescription>
+              <DialogTitle>{photoDate(photo, ctx.stories) || hu.photos.unknownYear}</DialogTitle>
             </DialogHeader>
             <img
               src={photoUrl(photo.id, 'full')}
               alt={photo.description}
-              className="max-h-[65svh] w-full object-contain"
+              className="h-[55svh] w-full shrink-0 object-contain"
             />
-            <PhotoPeople photo={photo} ctx={ctx} onLeave={() => onIndex(null)} />
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+              {photo.description ? (
+                <DialogDescription className="break-words">{photo.description}</DialogDescription>
+              ) : (
+                <DialogDescription className="sr-only">{hu.photos.open}</DialogDescription>
+              )}
+              <PhotoPeople photo={photo} ctx={ctx} onLeave={() => onIndex(null)} />
+              {canEdit && person && (
+                <PhotoEdit
+                  key={`${photo.id}:${photo.year}:${photo.description}`}
+                  photo={photo}
+                  person={person}
+                  onDeleted={() => onIndex(null)}
+                />
+              )}
+            </div>
             <DialogFooter>
               <Button variant="outline" disabled={index === 0} onClick={() => onIndex(index - 1)}>
                 {hu.photos.prev}
@@ -359,6 +323,7 @@ export function Viewer({
   )
 }
 
+/** The gallery is a grid of thumbnails; date, description and people show in the viewer. */
 export function PhotosTab({ person, photos, ctx }: { person: Person; photos: Photo[]; ctx: PeopleCtx }) {
   const sorted = sortPhotos(photos)
   const [open, setOpen] = useState<number | null>(null)
@@ -369,19 +334,27 @@ export function PhotosTab({ person, photos, ctx }: { person: Person; photos: Pho
       {sorted.length === 0 ? (
         <p className="text-muted-foreground text-sm">{hu.photos.empty}</p>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1">
           {sorted.map((p, i) => (
-            <PhotoCard
-              key={`${p.id}:${p.year}:${p.description}:${p.people.join()}`}
-              photo={p}
-              person={person}
-              ctx={ctx}
-              onOpen={() => setOpen(i)}
-            />
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => setOpen(i)}
+                aria-label={`${hu.photos.open}: ${p.description || photoDate(p, ctx.stories)}`}
+                className="rounded-ui block w-full overflow-hidden"
+              >
+                <img
+                  src={photoUrl(p.id, 'thumb')}
+                  alt={p.description}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover"
+                />
+              </button>
+            </li>
           ))}
         </ul>
       )}
-      <Viewer photos={sorted} index={open} onIndex={setOpen} ctx={ctx} />
+      <Viewer photos={sorted} index={open} onIndex={setOpen} ctx={ctx} person={person} />
     </div>
   )
 }

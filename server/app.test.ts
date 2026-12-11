@@ -420,11 +420,18 @@ describe('photos', () => {
     const other = (await json<Person>(await call('POST', '/people', { name: 'Más' }))).id
     const st = await json<{ id: string }>(await call('POST', `/people/${other}/stories`, { title: 'Másé' }))
     expect((await call('POST', `/people/${me}/photos`, { ...reg, storyId: st.id })).status).toBe(400)
-    const mine = await json<{ id: string }>(await call('POST', `/people/${me}/stories`, { title: 'Enyém' }))
-    const ph = await json<Ph & { storyId: string }>(
-      await call('POST', `/people/${me}/photos`, { ...reg, storyId: mine.id }),
+    const mine = await json<{ id: string }>(
+      await call('POST', `/people/${me}/stories`, { title: 'Enyém', year: 1975 }),
     )
-    expect(ph.storyId).toBe(mine.id)
+    const ph = await json<Ph & { storyId: string; year: number | null }>(
+      await call('POST', `/people/${me}/photos`, { ...reg, year: 1990, storyId: mine.id }),
+    )
+    expect(ph).toMatchObject({ storyId: mine.id, year: 1975 }) // takes the story's year
+    const yearOf = async () => (await json<Tree>(await call('GET', '/tree'))).photos[0]?.year
+    await call('PATCH', `/photos/${ph.id}`, { year: 2000 })
+    expect(await yearOf()).toBe(1975)
+    await call('PATCH', `/stories/${mine.id}`, { year: 1980, month: null, day: null })
+    expect(await yearOf()).toBe(1980)
     expect((await call('PATCH', `/people/${me}`, { profilePhotoId: ph.id, version: 1 })).status).toBe(200)
     expect((await call('DELETE', `/stories/${mine.id}`)).status).toBe(200)
     expect(deleted).toEqual([[reg.blobPath, reg.thumbPath]])
